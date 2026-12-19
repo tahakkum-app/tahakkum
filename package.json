@@ -1,19 +1,19 @@
 {
-  "name": "tahakkum",
-  "version": "1.0.0",
-  "private": true,
-  "type": "module",
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "pdfkit": "^0.21.0"
+  },
   "description": "Tahakkum: unified delivery-apps management for restaurant brands",
   "engines": {
     "node": ">=20"
   },
+  "name": "tahakkum",
+  "private": true,
   "scripts": {
-    "start": "node src/server.js",
     "seed": "node src/seed.js",
-    "test": "node tests/clients-licensing.test.mjs"
+    "start": "node src/server.js",
+    "test": "node tests/clients-licensing.test.mjs && node tests/hs-portal.test.mjs && node tests/apps-portals.test.mjs && node tests/analytics-insights.test.mjs && node tests/import-orders.test.mjs"
   },
-  "dependencies": {
-    "@libsql/client": "^0.18.0",
-    "pdfkit": "^0.21.0"
-  }
+  "type": "module",
+  "version": "1.0.0"
 }
