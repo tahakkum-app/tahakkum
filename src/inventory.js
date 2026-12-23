@@ -101,7 +101,10 @@ export function applyOrderInventory(store, order, lines) {
         if (after === 0 && item.available !== false) { patch.available = false; patch.stock_auto_unavailable = true; }
         if (after > 0 && item.stock_auto_unavailable) { patch.available = true; patch.stock_auto_unavailable = false; }
         store.update('menu_items', item.id, patch);
-        changes.push({ menu_item_id: item.id, name_ar: item.name_ar, before, after, ...inventoryState({ ...item, ...patch }) });
+        changes.push({ menu_item_id: item.id, name_ar: item.name_ar, before, after,
+            availability_changed: patch.available !== undefined && patch.available !== item.available,
+            available: patch.available !== undefined ? patch.available : item.available,
+            ...inventoryState({ ...item, ...patch }) });
     }
     store.update('orders', order.id, { inventory_applied: shouldHold, inventory_at: new Date().toISOString() });
     return { applied: true, changes };
