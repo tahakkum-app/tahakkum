@@ -85,7 +85,7 @@ function licenseBlockedBody(code, lic) {
 function publicLicense(lic) {
     if (!lic) return null;
     const { id, tenant_id, ...rest } = lic;
-    return { ...rest, state: lic.status === 'suspended' ? 'suspended'
+    return { ...rest, max_brands: null, state: lic.status === 'suspended' ? 'suspended'
         : (lic.expires_at && new Date(lic.expires_at) <= new Date() ? 'expired' : 'active') };
 }
 // Client password recovery: single-use, expiring reset tokens. Only the
@@ -762,6 +762,26 @@ const server = http.createServer(async (req, res) => {
                 message_en: 'You must agree to the terms of use before signing in.' });
         }
 
+        // Role separation (server-enforced, not just hidden UI): the owner
+        // is admin-only — clients/licences management, own profile and own
+        // password. Every merchant data/action route (brands, dashboard,
+        // analytics, operations, POS, apps/API accounts, menu, offers,
+        // invoices, reports, commissions) is forbidden for the owner, even
+        // for a legacy brand tied to the owner account. Conversely a
+        // client can never reach any /api/admin/* route.
+        if (user.role === 'owner'
+            && !['/api/me', '/api/me/password'].includes(url.pathname)
+            && !url.pathname.startsWith('/api/admin/')) {
+            return send(res, 403, { error: 'owner_admin_only',
+                message_ar: 'حساب المالك لإدارة العملاء والتراخيص فقط.',
+                message_en: 'The owner account is for clients and licences admin only.' });
+        }
+        if (user.role !== 'owner' && url.pathname.startsWith('/api/admin/')) {
+            return send(res, 403, { error: 'owner_only',
+                message_ar: 'إدارة العملاء والتراخيص للمالك فقط.',
+                message_en: 'Clients and licences admin is for the owner only.' });
+        }
+
         if (url.pathname === '/api/me/password' && req.method === 'POST') {
             const headers = { 'cache-control': 'no-store' };
             if (!sameOrigin(req)) return send(res, 403, { error: 'forbidden' }, headers);
@@ -820,6 +840,40 @@ const server = http.createServer(async (req, res) => {
             return send(res, 200, { ok: true, license: publicLicense(store.one('licenses', (l) => l.id === lic.id)) });
         }
 
+        // Brand comparison for the client: every brand in the account side
+        // by side (sales/orders/cancelled/net per period, per-app split,
+        // menu/offers/apps counts). Owner is blocked by the role guard.
+        if (url.pathname === '/api/brands-compare' && req.method === 'GET') {
+            const days = Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 7));
+            const mine = store.find('brands', (b) => b.tenant_id === user.id);
+            const rows = mine.map((b) => {
+                const an = brandAnalytics(b.id, days, null, null, '');
+                const menu = store.find('menu_items', (m) => m.brand_id === b.id && m.demo !== true);
+                const offers = store.find('offers', (o) => o.brand_id === b.id && o.demo !== true);
+                const accounts = store.find('platform_accounts', (a) => a.brand_id === b.id);
+                return {
+                    id: b.id, name_ar: b.name_ar, name_en: b.name_en || '',
+                    totals: an.totals, previous: an.previous,
+                    by_platform: Object.fromEntries(PLATFORMS.map((pl) => [pl, {
+                        orders: an.by_platform[pl].orders, cancelled: an.by_platform[pl].cancelled,
+                        gross: an.by_platform[pl].gross, net: an.by_platform[pl].net,
+                        cancel_rate: an.by_platform[pl].cancel_rate,
+                    }])),
+                    menu_items: menu.length,
+                    menu_available: menu.filter((m) => m.available !== false).length,
+                    offers_active: offers.filter((o) => o.active).length,
+                    apps: accounts.map((a) => ({ platform: a.platform, contract_status: a.contract_status || 'not_started', status: a.status })),
+                    apps_connected: accounts.length,
+                };
+            });
+            const sum = (k) => Math.round(rows.reduce((acc, r) => acc + (r.totals[k] || 0), 0) * 100) / 100;
+            const best = (k) => rows.slice().sort((a, b) => (b.totals[k] || 0) - (a.totals[k] || 0))[0] || null;
+            return send(res, 200, { days, brands: rows,
+                totals: { brands: rows.length, orders: sum('orders'), cancelled: sum('cancelled'), gross: sum('gross') },
+                best_gross_brand: best('gross') ? { id: best('gross').id, name_ar: best('gross').name_ar, gross: best('gross').totals.gross } : null,
+                best_orders_brand: best('orders') ? { id: best('orders').id, name_ar: best('orders').name_ar, orders: best('orders').totals.orders } : null });
+        }
+
         if (url.pathname === '/api/brands' && req.method === 'GET') {
             // Owner is admin-only: no brands on the owner page/API.
             if (user.role === 'owner') return send(res, 200, { brands: [] });
@@ -846,9 +900,9 @@ const server = http.createServer(async (req, res) => {
             if (password.length < 8) return send(res, 400, { error: 'password_min8_required', message_ar: 'كلمة المرور الأولية لازم تكون 8 أحرف أو أرقام على الأقل، أو اتركها فاضية وسيتم توليدها تلقائيًا.' });
             const days = body.license_days === undefined ? 365 : Number(body.license_days);
             if (!Number.isFinite(days) || days < 1 || days > 3650) return send(res, 400, { error: 'bad_license_days', message_ar: 'اختر مدة ترخيص صحيحة.' });
-            const maxBrandsRaw = body.max_brands === undefined ? 1 : Number(body.max_brands);
-            if (!Number.isInteger(maxBrandsRaw) || maxBrandsRaw < 1 || maxBrandsRaw > 100) return send(res, 400, { error: 'bad_max_brands', message_ar: 'عدد البراندات/الفروع لازم يكون من 1 إلى 100.' });
-            const maxBrands = maxBrandsRaw;
+            // Brands are unlimited: a client may add any number of brands
+            // (10+) in one account. Any legacy max_brands input is ignored.
+            const maxBrands = null;
             const merchant = store.insert('users', { email, password_hash: hashPassword(password), role: 'merchant', name: String(body.contact_name || body.name || '').trim().slice(0, 120) });
             const license = store.insert('licenses', {
                 tenant_id: merchant.id, restaurant_name: restaurant,
@@ -894,7 +948,7 @@ const server = http.createServer(async (req, res) => {
             const merchant = store.one('users', (u) => u.id === licMatch[1] && u.role === 'merchant');
             if (!merchant) return send(res, 404, { error: 'not_found' });
             let lic = licenseFor(merchant);
-            if (!lic) lic = store.insert('licenses', { tenant_id: merchant.id, restaurant_name: merchant.name || '', contact_name: merchant.name || '', status: 'active', starts_at: new Date().toISOString(), expires_at: null, max_brands: 1, notes: '', terms_accepted_at: null });
+            if (!lic) lic = store.insert('licenses', { tenant_id: merchant.id, restaurant_name: merchant.name || '', contact_name: merchant.name || '', status: 'active', starts_at: new Date().toISOString(), expires_at: null, max_brands: null, notes: '', terms_accepted_at: null });
             const body = await readBody(req);
             if (merchant.internal_archive === true &&
                 (body.action === 'suspend' || (body.expires_at !== undefined && body.expires_at))) {
@@ -911,7 +965,7 @@ const server = http.createServer(async (req, res) => {
                 patch.status = 'active';
             }
             if (body.expires_at !== undefined) patch.expires_at = body.expires_at ? new Date(body.expires_at).toISOString() : null;
-            if (body.max_brands !== undefined) patch.max_brands = Math.min(100, Math.max(1, Number(body.max_brands) || 1));
+            patch.max_brands = null; // unlimited brands; legacy limit cleared
             if (body.notes !== undefined) patch.notes = String(body.notes).slice(0, 500);
             if (body.restaurant_name !== undefined) patch.restaurant_name = String(body.restaurant_name).slice(0, 120);
             if (body.contact_name !== undefined) { patch.contact_name = String(body.contact_name).slice(0, 120); store.update('users', merchant.id, { name: patch.contact_name }); }
@@ -988,11 +1042,7 @@ const server = http.createServer(async (req, res) => {
             if (user.role === 'owner') return send(res, 403, { error: 'owner_admin_only' });
             const { name_ar, name_en } = await readBody(req);
             if (!name_ar && !name_en) return send(res, 400, { error: 'name_required' });
-            if (user.role === 'merchant') {
-                const lic = licenseFor(user);
-                const mine = store.find('brands', (b) => b.tenant_id === user.id).length;
-                if (lic && mine >= (lic.max_brands || 1)) return send(res, 403, { error: 'brand_limit_reached', max_brands: lic.max_brands || 1 });
-            }
+            // No brand limit: any number of brands in one client account.
             const brand = store.insert('brands', {
                 key: 'brand_' + randomToken().slice(0, 8),
                 name_ar: name_ar || name_en, name_en: name_en || name_ar,
