@@ -12,7 +12,7 @@ export function isOldLink(a) {
   if (!a) return true;
   const cfg = a.api_config && typeof a.api_config === 'object' ? a.api_config : null;
   if (!cfg) return true;
-  const contracted = ['keys_received', 'live'].includes(a.contract_status);
+  const contracted = ['in_negotiation', 'contracted', 'keys_received', 'live'].includes(a.contract_status);
   const mock = cfg.mode === 'mock' || a.api_mode === 'mock';
   return !(contracted || mock);
 }

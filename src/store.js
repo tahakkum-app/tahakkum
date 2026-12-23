@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createClient } from '@libsql/client';
+import crypto from 'node:crypto';
 
 const COLLECTIONS = ['users', 'brands', 'platform_accounts', 'orders', 'order_items', 'menu_items', 'offers', 'payouts', 'ratings', 'sessions', 'sync_jobs', 'audit_log', 'reports', 'licenses', 'password_resets'];
 
@@ -77,7 +78,7 @@ export class Store {
     _persistDelete(col, id) { this._queueWrite(col, id, null); }
 
     insert(col, row) {
-        row.id = row.id || (col.slice(0, 3) + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+        row.id = row.id || (col.slice(0, 3) + '_' + Date.now().toString(36) + crypto.randomBytes(6).toString('hex'));
         row.created_at = row.created_at || new Date().toISOString();
         this.data[col].push(row);
         this._persist(col, row.id, row);

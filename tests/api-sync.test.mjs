@@ -91,7 +91,7 @@ try {
   // unreachable test host proves the attempt without a real partner call).
   const live = await req('POST', `/api/brands/${brandId}/platform-accounts`, { cookie: client.cookie,
     body: { platform: 'keeta', merchant_id: 'm-keeta', mode: 'live', contract_status: 'contracted',
-      api_key: 'k', api_secret: 's', base_url: 'https://127.0.0.1:9', orders_path: '/orders' } });
+      api_key: 'k', api_secret: 's', base_url: 'https://example.invalid', orders_path: '/orders' } });
   assert.equal(live.json.account.contract_status, 'keys_received', 'keys auto-promote');
   assert.notEqual(live.json.verify.reason, 'api_not_contracted', 'live sync attempted immediately');
 

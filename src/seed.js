@@ -10,17 +10,18 @@ import { hashPassword, randomToken } from './vault.js';
 import { cleanupOldLinks } from './cleanup-old-links.js';
 
 export async function seed(store, { quiet } = {}) {
-  const email = process.env.OWNER_EMAIL || 'owner@tahakkum.app';
+  const email = String(process.env.OWNER_EMAIL || 'owner@tahakkum.app').trim().toLowerCase();
   const resetPassword = process.env.OWNER_PASSWORD_RESET;
   let password = resetPassword || process.env.OWNER_PASSWORD;
-  const existing = store.one('users', (u) => u.email === email);
+  const existing = store.one('users', (u) => String(u.email || '').trim().toLowerCase() === email);
   if (!existing) {
     if (!password) password = randomToken().slice(0, 14);
     store.insert('users', { email, password_hash: hashPassword(password), role: 'owner', name: 'Owner' });
     if (!quiet && !resetPassword) console.log(`[seed] owner created: ${email} / ${password}`);
     if (!quiet && resetPassword) console.log('[seed] owner created with reset password');
   } else if (resetPassword) {
-    store.update('users', existing.id, { password_hash: hashPassword(resetPassword), role: 'owner' });
+    store.update('users', existing.id, { email, password_hash: hashPassword(resetPassword), role: 'owner' });
+    store.remove('sessions', (s) => s.user_id === existing.id);
     if (!quiet) console.log('[seed] owner password reset applied');
   }
   const counts = cleanupOldLinks(store);

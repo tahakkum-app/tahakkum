@@ -2,7 +2,7 @@
 // deduct it, cancellations restore it, and a low-stock alert fires before
 // the product runs out. Deduction is idempotent per order: the same order
 // arriving again via webhook retry or API polling never deducts twice.
-const isCancelled = (o) => String(o?.status || '').includes('cancel');
+const isCancelled = (o) => /(cancel|reject|refund|fail)/.test(String(o?.status || '').toLowerCase());
 const normName = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
 export function parseStockFields(body = {}) {
@@ -85,10 +85,11 @@ export function applyOrderInventory(store, order, lines) {
                 order_id: order.id, brand_id: order.brand_id,
                 menu_item_id: item ? item.id : null,
                 name_ar: String(line.name_ar || line.name || line.title || (item ? item.name_ar : '')).trim(),
-                quantity: qty, price: Number(line.price ?? line.unit_price ?? (item ? item.price : 0)) || 0,
+                quantity: qty, price: Math.max(0, Number(line.price ?? line.unit_price ?? (item ? item.price : 0)) || 0),
             }));
         }
     }
+    if (shouldHold && !rows.length) return { applied: false, changes: [], reason: 'no_items_yet' };
     const sign = shouldHold ? -1 : 1;
     const changes = [];
     for (const row of rows) {
@@ -96,7 +97,12 @@ export function applyOrderInventory(store, order, lines) {
         const item = store.one('menu_items', (m) => m.id === row.menu_item_id && m.brand_id === order.brand_id);
         if (!item || item.stock_quantity === null || item.stock_quantity === undefined) continue;
         const before = Number(item.stock_quantity);
-        const after = Math.max(0, before + sign * Number(row.quantity || 0));
+        // Restore only what was actually deducted. If an order asked for
+        // more than stock, clamping at zero then restoring the full qty
+        // would invent inventory on cancellation.
+        const move = shouldHold ? Math.min(before, Number(row.quantity || 0)) : Number(row.inventory_deducted ?? row.quantity ?? 0);
+        const after = Math.max(0, before + sign * move);
+        store.update('order_items', row.id, { inventory_deducted: shouldHold ? move : 0 });
         const patch = { stock_quantity: after, stock_updated_at: new Date().toISOString() };
         if (after === 0 && item.available !== false) { patch.available = false; patch.stock_auto_unavailable = true; }
         if (after > 0 && item.stock_auto_unavailable) { patch.available = true; patch.stock_auto_unavailable = false; }
