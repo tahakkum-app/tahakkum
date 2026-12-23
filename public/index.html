@@ -56,6 +56,7 @@ h2 { font-size: 17px; color: var(--ink); margin: 20px 0 10px; }
 .ministats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: #fbfaf7; border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
 .ministats div { text-align: center; font-size: 11px; color: #8a8578; }
 .ministats b { display: block; font-size: 15px; color: var(--ink); }
+.menuform { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 10px; } .menuform .wide { grid-column: span 2; } .prodimg { width: 44px; height: 44px; object-fit: cover; border-radius: 10px; vertical-align: middle; margin-left: 8px; } @media (max-width: 760px) { .menuform { grid-template-columns: 1fr; } .menuform .wide { grid-column: span 1; } }
 .menuadd { display: grid; grid-template-columns: 2fr 1fr auto; gap: 8px; margin-top: 8px; align-items: end; }
 .subh { font-size: 13px; font-weight: 800; color: var(--ink2); margin: 12px 0 6px; }
 
@@ -197,7 +198,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
       </form>
     </dialog>
     <div class="chiprow" id="brandChips"></div>
-    <nav class="topnav no-print"><a class="brandNav" href="#overviewSection">نظرة عامة</a><a class="brandNav" href="#analyticsSection">التحليلات</a><a class="brandNav" href="#opsSection">مركز التشغيل</a><a class="brandNav" href="#appsSection">التطبيقات</a><a class="brandNav" href="#invoicesSection">الفواتير</a><a class="brandNav" href="#reportsSection">التقارير</a><a class="brandNav" href="#menuSection">المنيو والعروض</a><a href="#adminSection" id="adminNav" class="hidden">العملاء والتراخيص</a><a href="#licenseSection" id="licenseNav" class="hidden">ترخيصي</a></nav>
+    <nav class="topnav no-print"><a class="brandNav" href="#overviewSection">نظرة عامة</a><a class="brandNav" href="#analyticsSection">التحليلات</a><a class="brandNav" href="#opsSection">مركز التشغيل</a><a class="brandNav" href="#appsSection">التطبيقات</a><a class="brandNav" href="#invoicesSection">الفواتير</a><a class="brandNav" href="#reportsSection">التقارير</a><a class="brandNav" href="#menuSection">المنيو والمنتجات</a><a href="#adminSection" id="adminNav" class="hidden">العملاء والتراخيص</a><a href="#licenseSection" id="licenseNav" class="hidden">ترخيصي</a></nav>
     <section id="licenseSection" class="hidden"><h2>ترخيصي وشروط الاستخدام</h2><div class="card" id="licenseCard"></div></section>
     <section id="adminSection" class="hidden"><h2>العملاء والتراخيص</h2>
     <div class="card">
@@ -278,7 +279,20 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
       <div id="reportList"></div>
       <div style="margin-top:10px"><button class="small" id="reportGen">أنشئ تقرير الأسبوع الماضي الآن</button></div>
     </div>
-    </section><section id="menuSection"><h2>منتجات مشتركة (كل التطبيقات)</h2>
+    </section><section id="menuSection"><h2>المنيو والمنتجات — دخّل هنا ويسمع في كل التطبيقات</h2>
+    <div class="card">
+      <div class="mut">ده مكان إدخال المنيو: اكتب التصنيف والمنتج مرة واحدة هنا في تحكم، واضغط حفظ، وهيتبعت لكل التطبيقات المتعاقدة عبر API. التطبيق اللي لسه ما اتعاقدش هيظهر «بانتظار التعاقد» والمنتج محفوظ عنده لحد ما يتربط.</div>
+      <div class="menuform">
+        <div><label>التصنيف</label><input id="prodCategory" list="prodCats" placeholder="مثال: برجر / مشروبات / حلويات"><datalist id="prodCats"></datalist></div>
+        <div><label>اسم المنتج *</label><input id="prodName" placeholder="مثال: برجر لحم دبل"></div>
+        <div><label>السعر (ر.س) *</label><input id="prodPrice" type="number" min="0" step="0.5" placeholder="35"></div>
+        <div><label>رابط صورة المنتج</label><input id="prodImage" placeholder="https://..."></div>
+        <div class="wide"><label>وصف المنتج</label><input id="prodDesc" placeholder="مكونات أو وصف قصير يظهر للعميل"></div>
+        <div><label>متاح للبيع؟</label><select id="prodAvail"><option value="1">متاح</option><option value="0">موقوف مؤقتًا</option></select></div>
+      </div>
+      <div style="margin-top:12px"><button class="small" id="prodAdd">حفظ المنتج وإرساله لكل التطبيقات</button></div>
+      <div class="mut" id="prodMsg" style="margin-top:8px"></div>
+    </div>
     <div class="card" id="menuList"></div>
     <h2>العروض</h2>
     <div class="card">
@@ -705,7 +719,7 @@ function renderAppSections(d, accounts) {
             </div>`;
         wrap.appendChild(card);
         const list = card.querySelector('#menu-' + p);
-        list.innerHTML = items.length ? '' : `<div class="mut">المنيو سيُربط عبر API التطبيق بعد التعاقد. حاليًا أضف منتجاتك داخل تحكم لإدارتها، ولن تُنشر تلقائيًا في التطبيق.</div>`;
+        list.innerHTML = items.length ? '' : `<div class="mut">المنيو يدخل مرة واحدة من قسم «المنيو والمنتجات» فوق ويسمع في كل التطبيقات المتعاقدة.</div>`;
         for (const m of items) list.appendChild(menuRow(m));
         const addBtn = card.querySelector('button[data-add]');
         addBtn.onclick = () => addProduct(p);
@@ -728,7 +742,10 @@ function renderAppSections(d, accounts) {
 function menuRow(m) {
     const div = document.createElement('div');
     div.className = 'row';
-    div.innerHTML = `<span>${m.name_ar} <span class="price">${m.price} ر.س</span>${m.demo ? ' <span class="demobadge">تجريبي</span>' : ''}</span>`;
+    const img = m.image_url ? `<img class="prodimg" src="${escHtml(m.image_url)}" alt="">` : '';
+    const desc = m.description_ar ? ` <span class="mut">${escHtml(m.description_ar)}</span>` : '';
+    const st = m.platform_status ? ' <span class="mut">(' + Object.entries(m.platform_status).map(([p, v]) => `${PLATFORM_AR[p] || p}: ${v.ok ? 'وصل' : 'بانتظار التعاقد'}`).join(' · ') + ')</span>' : '';
+    div.innerHTML = `<span>${img}${escHtml(m.name_ar)} <span class="price">${escHtml(m.price)} ر.س</span>${m.available === false ? ' <span class="demobadge">موقوف</span>' : ''}${desc}${st}</span>`;
     const btn = document.createElement('button');
     btn.className = 'small ' + (m.available ? 'off' : 'onb');
     btn.textContent = m.available ? 'قفل المنتج' : 'تشغيل المنتج';
@@ -748,10 +765,36 @@ async function addProduct(platform) {
     selectBrand(currentBrand);
 }
 
+async function addSharedProduct() {
+    const msg = $('prodMsg');
+    const name = $('prodName').value.trim();
+    const price = $('prodPrice').value;
+    if (!name || price === '') { msg.textContent = 'اكتب اسم المنتج والسعر الأول.'; return; }
+    const r = await api(`/api/brands/${currentBrand}/menu`, { method: 'POST', body: JSON.stringify({
+        name_ar: name, price: Number(price),
+        category_ar: $('prodCategory').value.trim(),
+        description_ar: $('prodDesc').value.trim(),
+        image_url: $('prodImage').value.trim(),
+        available: $('prodAvail').value === '1',
+    }) });
+    if (r.error) { msg.textContent = 'ما اتحفظش: ' + (ERR_AR[r.error] || r.error); return; }
+    const sent = Object.entries(r.propagation || {}).map(([p, v]) => `${PLATFORM_AR[p] || p}: ${v.ok ? 'وصل ✓' : 'بانتظار التعاقد'}`).join(' · ');
+    msg.textContent = 'اتحفظ المنتج في تحكم واترسل لكل التطبيقات — ' + sent;
+    $('prodName').value = ''; $('prodPrice').value = ''; $('prodDesc').value = ''; $('prodImage').value = '';
+    selectBrand(currentBrand);
+}
+document.addEventListener('click', (e) => { if (e.target.id === 'prodAdd') addSharedProduct(); });
+
 function renderSharedMenu(menu) {
     const shared = menu.filter((m) => !m.platform);
-    $('menuList').innerHTML = shared.length ? '<div class="mut">منتجات موسومة بتجريبي هي عينة بداية موحدة لكل البراندات، وليست منيوك الحقيقي؛ عدّلها أو أضف منتجاتك من بطاقات التطبيقات.</div>' : '<div class="mut">لا توجد منتجات مشتركة بعد؛ أضف منتجاتك من بطاقة كل تطبيق بالأسفل.</div>';
-    for (const m of shared) $('menuList').appendChild(menuRow(m));
+    const cats = [...new Set(shared.map((m) => m.category_ar || 'عام'))];
+    const dl = $('prodCats'); if (dl) dl.innerHTML = cats.map((c) => `<option value="${escHtml(c)}">`).join('');
+    const box = $('menuList');
+    box.innerHTML = shared.length ? '<div class="subh">منتجاتك في تحكم (لكل التطبيقات)</div>' : '<div class="mut">لسه مفيش منتجات. دخّل أول منتج من النموذج اللي فوق وهيظهر هنا ويتبعت لكل التطبيقات.</div>';
+    for (const c of cats) {
+        const head = document.createElement('div'); head.className = 'subh'; head.textContent = c; box.appendChild(head);
+        for (const m of shared.filter((x) => (x.category_ar || 'عام') === c)) box.appendChild(menuRow(m));
+    }
 }
 
 function renderInvoice(d) {

@@ -912,12 +912,21 @@ const server = http.createServer(async (req, res) => {
         const menuAddMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/menu$/);
         if (menuAddMatch && req.method === 'POST') {
             if (!canAccess(menuAddMatch[1])) return send(res, 403, { error: 'forbidden' });
-            const { name_ar, price, platform } = await readBody(req);
-            if (!name_ar || !PLATFORMS.includes(platform)) return send(res, 400, { error: 'name_and_platform_required', platforms: PLATFORMS });
+            const { name_ar, price, platform, category_ar, description_ar, image_url, available } = await readBody(req);
+            // platform is optional: omitted/null = shared product for ALL apps.
+            if (!name_ar || !String(name_ar).trim()) return send(res, 400, { error: 'name_required' });
+            if (platform && !PLATFORMS.includes(platform)) return send(res, 400, { error: 'bad_platform', platforms: PLATFORMS });
+            const priceNum = Number(price);
+            if (!Number.isFinite(priceNum) || priceNum < 0) return send(res, 400, { error: 'bad_price' });
+            const img = String(image_url || '').trim();
+            if (img && !/^https?:\/\//i.test(img)) return send(res, 400, { error: 'bad_image_url' });
             const item = store.insert('menu_items', {
-                brand_id: menuAddMatch[1], platform,
-                name_ar: String(name_ar), price: Number(price) || 0,
-                available: true, demo: false, source: 'tahakkum',
+                brand_id: menuAddMatch[1], platform: platform || null,
+                name_ar: String(name_ar).trim(), price: priceNum,
+                category_ar: String(category_ar || '').trim() || 'عام',
+                description_ar: String(description_ar || '').trim(),
+                image_url: img,
+                available: available !== false, demo: false, source: 'tahakkum',
             });
             const propagation = await propagateToApps(menuAddMatch[1], 'menu', { item });
             store.update('menu_items', item.id, { platform_status: propagation });
@@ -928,10 +937,17 @@ const server = http.createServer(async (req, res) => {
         const menuMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/menu\/([^/]+)$/);
         if (menuMatch && req.method === 'PATCH') {
             if (!canAccess(menuMatch[1])) return send(res, 403, { error: 'forbidden' });
-            const { available } = await readBody(req);
+            const body = await readBody(req);
             const item = store.one('menu_items', (m) => m.id === menuMatch[2] && m.brand_id === menuMatch[1]);
             if (!item) return send(res, 404, { error: 'not_found' });
-            store.update('menu_items', item.id, { available: !!available });
+            const patch = {};
+            if (body.available !== undefined) patch.available = !!body.available;
+            if (body.name_ar !== undefined) { if (!String(body.name_ar).trim()) return send(res, 400, { error: 'name_required' }); patch.name_ar = String(body.name_ar).trim(); }
+            if (body.price !== undefined) { const n = Number(body.price); if (!Number.isFinite(n) || n < 0) return send(res, 400, { error: 'bad_price' }); patch.price = n; }
+            if (body.category_ar !== undefined) patch.category_ar = String(body.category_ar).trim() || 'عام';
+            if (body.description_ar !== undefined) patch.description_ar = String(body.description_ar).trim();
+            if (body.image_url !== undefined) { const img = String(body.image_url).trim(); if (img && !/^https?:\/\//i.test(img)) return send(res, 400, { error: 'bad_image_url' }); patch.image_url = img; }
+            store.update('menu_items', item.id, patch);
             const propagation = await propagateToApps(menuMatch[1], 'menu', { item: store.one('menu_items', (m) => m.id === item.id) });
             store.update('menu_items', item.id, { platform_status: propagation });
             await store.flush();
