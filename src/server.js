@@ -86,14 +86,14 @@ function licenseBlockedBody(code, lic) {
     return {
         error: code,
         message_ar: code === 'license_expired'
-            ? 'انتهى ترخيص حسابك في تحكم. تواصل معنا لتجديد الاشتراك واستعادة الدخول.'
+            ? 'انتهى ترخيص حسابك في تحكّم. يرجى التواصل معنا لتجديد الاشتراك واستعادة إمكانية تسجيل الدخول.'
             : code === 'license_missing'
-                ? 'حسابك غير مرخص في تحكم. الدخول متاح فقط للعملاء الذين أنشأ لهم المالك حسابًا وترخيصًا.'
-                : 'تم إيقاف ترخيص حسابك في تحكم مؤقتًا. تواصل معنا لمعرفة السبب وإعادة التفعيل.',
+                ? 'حسابك غير مرخّص في تحكّم. يقتصر تسجيل الدخول على العملاء الذين أنشأ لهم المالك حسابًا وترخيصًا.'
+                : 'تم إيقاف ترخيص حسابك في تحكّم مؤقتًا. يرجى التواصل معنا لمعرفة السبب وإعادة التفعيل.',
         message_en: code === 'license_expired'
             ? 'Your Tahakkum license has expired. Contact us to renew and restore access.'
             : code === 'license_missing'
-                ? 'Your account is not licensed in Tahakkum. Access is only for clients the owner created with a license.'
+                ? 'Your account is not licensed in Tahakkum. Access is limited to clients for whom the owner has created an account and license.'
                 : 'Your Tahakkum license is currently suspended. Contact us to reactivate it.',
         expires_at: lic ? lic.expires_at : null,
     };
@@ -137,8 +137,8 @@ function publicBaseUrl(req) {
 }
 async function sendPasswordResetEmail(req, user, token, expiresAt) {
     const resetUrl = `${publicBaseUrl(req)}/?reset_token=${encodeURIComponent(token)}`;
-    const subject = 'استعادة كلمة مرور تحكم';
-    const text = `طلبت استعادة كلمة مرور حسابك في تحكم.\nافتح الرابط التالي لتعيين كلمة مرور جديدة (صالح 30 دقيقة ويُستخدم مرة واحدة):\n${resetUrl}\nلو لم تطلب الاستعادة تجاهل هذه الرسالة.`;
+    const subject = 'استعادة كلمة مرور حساب تحكّم';
+    const text = `لقد طلبت استعادة كلمة مرور حسابك في تحكّم.\nاستخدم الرابط التالي لتعيين كلمة مرور جديدة (صالح لمدة 30 دقيقة ويُستخدم مرة واحدة):\n${resetUrl}\nإذا لم تطلب استعادة كلمة المرور، يرجى تجاهل هذه الرسالة.`;
     try {
         if (process.env.RESEND_API_KEY && process.env.MAIL_FROM) {
             const r = await fetch('https://api.resend.com/emails', {
@@ -472,7 +472,7 @@ function brandAnalytics(brandId, days, platformFilter, statusFilter, search) {
     const customers = {
         covered_orders: inWin.length, real_orders: realOrders,
         unique: custMap.size, new: newC, returning: retC, repeat_in_period: repeat,
-        history_note: 'العميل الجديد = أول طلب مكتمل له ضمن البيانات المسحوبة في تحكم.',
+        history_note: 'يُعد العميل جديدًا عند أول طلب مكتمل له ضمن البيانات المستلمة في تحكّم.',
         by_platform: Object.fromEntries(PLATFORMS.map((p) => {
             const set = new Set(inWin.filter((o) => o.platform === p).map((o) => o.customer_hash));
             return [p, set.size];
@@ -601,7 +601,7 @@ const server = http.createServer(async (req, res) => {
             const attemptKey = `${loginEmail}|${req.socket.remoteAddress || ''}`;
             const nowMs = Date.now();
             const recent = (loginAttempts.get(attemptKey) || []).filter((t) => nowMs - t < 15 * 60000);
-            if (recent.length >= 10) return send(res, 429, { error: 'too_many_login_attempts', message_ar: 'محاولات دخول كتير. استنى شوية وحاول تاني.' });
+            if (recent.length >= 10) return send(res, 429, { error: 'too_many_login_attempts', message_ar: 'تم تجاوز عدد محاولات تسجيل الدخول المسموح به. يرجى الانتظار قليلًا ثم المحاولة مجددًا.' });
             const u = store.one('users', (x) => x.email === loginEmail);
             if (!u || passwordChanges.has(u.id) || !verifyPassword(password || '', u.password_hash)) {
                 recent.push(nowMs); loginAttempts.set(attemptKey, recent);
@@ -618,7 +618,7 @@ const server = http.createServer(async (req, res) => {
             // terms, and only an agreeing retry creates the session.
             if (u.role === 'merchant' && terms_accepted !== true) {
                 return send(res, 403, { error: 'terms_required', terms_required: true,
-                    message_ar: 'لازم توافق على شروط الاستخدام قبل الدخول.',
+                    message_ar: 'يجب الموافقة على شروط الاستخدام قبل تسجيل الدخول.',
                     message_en: 'You must agree to the terms of use before signing in.' });
             }
             if (u.role === 'merchant') {
@@ -652,8 +652,8 @@ const server = http.createServer(async (req, res) => {
             const body = await readBody(req).catch(() => ({}));
             const email = String(body.email || '').trim().toLowerCase();
             const generic = { ok: true,
-                message_ar: 'لو البريد مسجل كعميل في تحكم، هيوصلك رابط استعادة كلمة المرور على بريدك لو الإرسال مفعّل، وهيظهر طلبك عند مالك الحساب. الرابط صالح 30 دقيقة ويُستخدم مرة واحدة.',
-                message_en: 'If this email is a Tahakkum client, a password reset link will be emailed when mail is enabled, and your request will be visible to the account owner. The link is valid for 30 minutes and can be used once.' };
+                message_ar: 'إذا كان البريد مسجلًا لحساب عميل في تحكّم، فسيصلك رابط استعادة كلمة المرور إذا كان إرسال البريد مفعّلًا، وسيظهر طلبك لدى مالك الحساب. الرابط صالح لمدة 30 دقيقة ويُستخدم مرة واحدة.',
+                message_en: 'If this email address belongs to a Tahakkum client account, a password reset link will be sent when email delivery is enabled, and your request will be visible to the account owner. The link is valid for 30 minutes and may be used once.' };
             const key = `${email}|${req.socket.remoteAddress || ''}`;
             const now = Date.now();
             const attempts = (forgotAttempts.get(key) || []).filter((t) => now - t < 3600000);
@@ -675,14 +675,14 @@ const server = http.createServer(async (req, res) => {
             const newPassword = String(body.newPassword || body.password || '');
             if (newPassword.length < 10 || newPassword.length > 128) {
                 return send(res, 400, { error: 'password_min10_required',
-                    message_ar: 'كلمة المرور الجديدة لازم تكون 10 أحرف أو أرقام على الأقل.',
+                    message_ar: 'يجب أن تتكون كلمة المرور الجديدة من 10 أحرف على الأقل.',
                     message_en: 'The new password must be at least 10 characters.' });
             }
             const row = token ? store.one('password_resets', (x) => x.token_hash === hashResetToken(token)) : null;
             const u = row ? store.one('users', (x) => x.id === row.user_id && x.role === 'merchant') : null;
             if (!row || !u || row.used_at || new Date(row.expires_at) <= new Date()) {
                 return send(res, 400, { error: 'invalid_or_expired_token',
-                    message_ar: 'رابط الاستعادة غير صحيح أو انتهت صلاحيته. اطلب رابطًا جديدًا من «نسيت كلمة المرور؟».',
+                    message_ar: 'رابط الاستعادة غير صحيح أو منتهي الصلاحية. اطلب رابطًا جديدًا من خيار «نسيت كلمة المرور؟».',
                     message_en: 'This reset link is invalid or has expired. Request a new one.' });
             }
             store.update('password_resets', row.id, { used_at: new Date().toISOString() });
@@ -693,7 +693,7 @@ const server = http.createServer(async (req, res) => {
             const saved = store.one('users', (x) => x.id === u.id);
             if (!saved || !verifyPassword(newPassword, saved.password_hash)) {
                 return send(res, 500, { error: 'password_reset_failed',
-                    message_ar: 'تعذر حفظ كلمة المرور الجديدة. اطلب رابط استعادة جديدًا وحاول مرة أخرى.',
+                    message_ar: 'تعذر حفظ كلمة المرور الجديدة. اطلب رابط استعادة جديدًا وحاول مجددًا.',
                     message_en: 'The new password could not be saved. Request a new reset link and try again.' });
             }
             // Single-use + every existing session dies with the old password.
@@ -702,7 +702,7 @@ const server = http.createServer(async (req, res) => {
             store.insert('audit_log', { actor: u.email, action: 'password_reset_completed', tenant_id: u.id });
             await store.flush();
             return send(res, 200, { ok: true, email: u.email,
-                message_ar: 'تم تعيين كلمة المرور الجديدة. سجّل دخولك بها الآن.',
+                message_ar: 'تم تعيين كلمة المرور الجديدة بنجاح. يرجى تسجيل الدخول باستخدامها.',
                 message_en: 'Your new password is set. Sign in with it now.' },
                 { 'set-cookie': sessionCookie(req, '', 0) });
         }
@@ -825,7 +825,7 @@ const server = http.createServer(async (req, res) => {
             const file = path.join(PUBLIC_DIR, (url.pathname === '/' || ownerPage) ? 'index.html' : url.pathname);
             if ((file === PUBLIC_DIR || file.startsWith(PUBLIC_DIR + path.sep)) && fs.existsSync(file) && fs.statSync(file).isFile()) {
                 let html = fs.readFileSync(file, 'utf8');
-                if (ownerPage) html = html.replace(/<!--login-terms-start-->[\s\S]*?<!--login-terms-end-->/, '');
+                if (ownerPage) html = html.replace(/<!--login-terms-start-->[\s\S]*?<!--login-terms-end-->/, '').replace(/<!--merchant-brief-start-->[\s\S]*?<!--merchant-brief-end-->/, '');
                 html = html.split('__TAHAKKUM_BUILD__').join(BUILD_VERSION);
                 return send(res, 200, html, { 'content-type': 'text/html; charset=utf-8' });
             }
@@ -839,7 +839,7 @@ const server = http.createServer(async (req, res) => {
         if (user.role === 'merchant' && !(licenseFor(user) && licenseFor(user).terms_accepted_at)
             && !['/api/me', '/api/me/terms', '/api/me/password'].includes(url.pathname)) {
             return send(res, 403, { error: 'terms_not_accepted',
-                message_ar: 'لازم توافق على شروط الاستخدام قبل الدخول.',
+                message_ar: 'يجب الموافقة على شروط الاستخدام قبل تسجيل الدخول.',
                 message_en: 'You must agree to the terms of use before signing in.' });
         }
 
@@ -854,13 +854,13 @@ const server = http.createServer(async (req, res) => {
             && !['/api/me', '/api/me/password'].includes(url.pathname)
             && !url.pathname.startsWith('/api/admin/')) {
             return send(res, 403, { error: 'owner_admin_only',
-                message_ar: 'حساب المالك لإدارة العملاء والتراخيص فقط.',
-                message_en: 'The owner account is for clients and licences admin only.' });
+                message_ar: 'حساب المالك مخصص لإدارة العملاء والتراخيص فقط.',
+                message_en: 'The owner account is reserved for client and license administration.' });
         }
         if (user.role !== 'owner' && url.pathname.startsWith('/api/admin/')) {
             return send(res, 403, { error: 'owner_only',
-                message_ar: 'إدارة العملاء والتراخيص للمالك فقط.',
-                message_en: 'Clients and licences admin is for the owner only.' });
+                message_ar: 'إدارة العملاء والتراخيص متاحة للمالك فقط.',
+                message_en: 'Client and license administration is available to the owner only.' });
         }
 
         if (url.pathname === '/api/me/password' && req.method === 'POST') {
@@ -979,7 +979,7 @@ const server = http.createServer(async (req, res) => {
         }
 
         if (url.pathname === '/api/admin/merchants' && req.method === 'POST' && user.role !== 'owner') {
-            return send(res, 403, { error: 'owner_only', message_ar: 'إنشاء العميل للمالك فقط. سجّل دخولك بحساب المالك.' });
+            return send(res, 403, { error: 'owner_only', message_ar: 'إنشاء حسابات العملاء متاح للمالك فقط. يرجى تسجيل الدخول بحساب المالك.' });
         }
         // Client onboarding (owner sells a licensed dashboard per restaurant):
         // creates the tenant login, its license and its first brand. The
@@ -988,15 +988,15 @@ const server = http.createServer(async (req, res) => {
             const body = await readBody(req);
             const email = String(body.email || '').trim().toLowerCase();
             const restaurant = String(body.restaurant_name || body.brand_ar || body.name || '').trim().slice(0, 120);
-            if (!restaurant) return send(res, 400, { error: 'restaurant_name_required', message_ar: 'اكتب اسم المطعم.' });
-            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(res, 400, { error: 'valid_email_required', message_ar: 'اكتب بريد دخول صحيح للعميل.' });
-            if (store.one('users', (u) => u.email === email)) return send(res, 409, { error: 'email_exists', message_ar: 'هذا البريد مستخدم من قبل، والعميل ممكن يكون اتعمل فعلًا. شوفه في قائمة العملاء فوق، أو استخدم بريدًا آخر.' });
+            if (!restaurant) return send(res, 400, { error: 'restaurant_name_required', message_ar: 'أدخل اسم المطعم.' });
+            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(res, 400, { error: 'valid_email_required', message_ar: 'أدخل بريدًا إلكترونيًا صحيحًا لحساب العميل.' });
+            if (store.one('users', (u) => u.email === email)) return send(res, 409, { error: 'email_exists', message_ar: 'هذا البريد مستخدم بالفعل، وربما تم إنشاء حساب العميل مسبقًا. تحقق من قائمة العملاء أعلاه أو استخدم بريدًا إلكترونيًا آخر.' });
             let password = body.password ? String(body.password) : '';
             let generated = false;
             if (!password) { password = randomToken().replace(/[^a-zA-Z0-9]/g, '').slice(0, 14); generated = true; }
-            if (password.length < 8) return send(res, 400, { error: 'password_min8_required', message_ar: 'كلمة المرور الأولية لازم تكون 8 أحرف أو أرقام على الأقل، أو اتركها فاضية وسيتم توليدها تلقائيًا.' });
+            if (password.length < 8) return send(res, 400, { error: 'password_min8_required', message_ar: 'يجب أن تتكون كلمة المرور الأولية من 8 أحرف على الأقل، أو اتركها فارغة ليتم إنشاؤها تلقائيًا.' });
             const days = body.license_days === undefined ? 365 : Number(body.license_days);
-            if (!Number.isFinite(days) || days < 1 || days > 3650) return send(res, 400, { error: 'bad_license_days', message_ar: 'اختر مدة ترخيص صحيحة.' });
+            if (!Number.isFinite(days) || days < 1 || days > 3650) return send(res, 400, { error: 'bad_license_days', message_ar: 'اختر مدة ترخيص صالحة.' });
             // Brands are unlimited: a client may add any number of brands
             // (10+) in one account. Any legacy max_brands input is ignored.
             const maxBrands = null;
@@ -1008,7 +1008,7 @@ const server = http.createServer(async (req, res) => {
                 expires_at: body.expires_at ? new Date(body.expires_at).toISOString() : new Date(Date.now() + days * 86400000).toISOString(),
                 max_brands: maxBrands, notes: String(body.notes || '').slice(0, 500), terms_accepted_at: null,
             });
-            const brand = store.insert('brands', { key: 'brand_' + merchant.id.slice(-6), name_ar: body.brand_ar || restaurant || 'براند', name_en: body.brand_en || restaurant || 'Brand', factor: 1, tenant_id: merchant.id });
+            const brand = store.insert('brands', { key: 'brand_' + merchant.id.slice(-6), name_ar: body.brand_ar || restaurant || 'علامة تجارية', name_en: body.brand_en || restaurant || 'Brand', factor: 1, tenant_id: merchant.id });
             store.insert('audit_log', { actor: user.email, action: 'client_created', merchant: merchant.email, brand_id: brand.id, expires_at: license.expires_at, max_brands: maxBrands });
             await store.flush();
             return send(res, 200, {
@@ -1095,7 +1095,7 @@ const server = http.createServer(async (req, res) => {
             if (!merchant) return send(res, 404, { error: 'not_found' });
             const body = await readBody(req).catch(() => ({}));
             const password = body && body.password ? String(body.password) : randomToken().replace(/[^a-zA-Z0-9]/g, '').slice(0, 14);
-            if (password.length < 8) return send(res, 400, { error: 'password_min8_required', message_ar: 'كلمة المرور لازم تكون 8 أحرف أو أرقام على الأقل.' });
+            if (password.length < 8) return send(res, 400, { error: 'password_min8_required', message_ar: 'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.' });
             store.update('users', merchant.id, { password_hash: hashPassword(password) });
             store.remove('sessions', (x) => x.user_id === merchant.id);
             store.remove('password_resets', (x) => x.user_id === merchant.id);
@@ -1140,7 +1140,7 @@ const server = http.createServer(async (req, res) => {
             const body = await readBody(req);
             const name_ar = String(body.name_ar || '').trim().slice(0, 120);
             const name_en = String(body.name_en || '').trim().slice(0, 120);
-            if (!name_ar && !name_en) return send(res, 400, { error: 'name_required', message_ar: 'اكتب اسم البراند.' });
+            if (!name_ar && !name_en) return send(res, 400, { error: 'name_required', message_ar: 'أدخل اسم العلامة التجارية.' });
             // No brand limit: any number of brands in one client account.
             const brand = store.insert('brands', {
                 key: 'brand_' + randomToken().slice(0, 8),
@@ -1241,7 +1241,7 @@ const server = http.createServer(async (req, res) => {
             if (rate === null || rate === '') delete rates[platform];
             else {
                 const n = Number(rate);
-                if (!Number.isFinite(n) || n < 0 || n > 100) return send(res, 400, { error: 'bad_rate', message_ar: 'النسبة لازم تكون رقم من 0 إلى 100.' });
+                if (!Number.isFinite(n) || n < 0 || n > 100) return send(res, 400, { error: 'bad_rate', message_ar: 'يجب أن تكون نسبة العمولة رقمًا بين 0 و100.' });
                 rates[platform] = n;
             }
             store.update('brands', brand.id, { commission_rates: rates });
@@ -1273,8 +1273,8 @@ const server = http.createServer(async (req, res) => {
             const warnings = [];
             validated.forEach((f, index) => {
                 const key = `${normMenuName(f.category_ar)}|${normMenuName(f.name_ar)}`;
-                if (seenNames.has(key)) warnings.push({ index, name_ar: f.name_ar, type: 'duplicate_in_batch', message_ar: 'منتج مكرر داخل نفس الدفعة' });
-                else if (existingNames.has(key)) warnings.push({ index, name_ar: f.name_ar, type: 'duplicate_existing', message_ar: 'منتج بنفس الاسم والتصنيف موجود أصلًا في المنيو' });
+                if (seenNames.has(key)) warnings.push({ index, name_ar: f.name_ar, type: 'duplicate_in_batch', message_ar: 'منتج مكرر داخل الدفعة نفسها' });
+                else if (existingNames.has(key)) warnings.push({ index, name_ar: f.name_ar, type: 'duplicate_existing', message_ar: 'يوجد منتج بالاسم والتصنيف نفسيهما في قائمة الطعام بالفعل' });
                 seenNames.add(key);
             });
             const sendNow = body.send === true;
@@ -1337,7 +1337,7 @@ const server = http.createServer(async (req, res) => {
                 && String(m.name_ar || '').trim().toLowerCase() === item.name_ar.trim().toLowerCase()
                 && String(m.category_ar || 'عام') === item.category_ar).length > 0;
             return send(res, 200, { item: store.one('menu_items', (m) => m.id === item.id), propagation,
-                warnings: duplicate ? [{ name_ar: item.name_ar, type: 'duplicate_existing', message_ar: 'منتج بنفس الاسم والتصنيف موجود أصلًا في المنيو' }] : [] });
+                warnings: duplicate ? [{ name_ar: item.name_ar, type: 'duplicate_existing', message_ar: 'يوجد منتج بالاسم والتصنيف نفسيهما في قائمة الطعام بالفعل' }] : [] });
         }
 
         const menuMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/menu\/([^/]+)$/);
@@ -1388,8 +1388,8 @@ const server = http.createServer(async (req, res) => {
             const body = await readBody(req);
             const title_ar = String(body.title_ar || '').trim().slice(0, 160);
             const discount = Number(body.discount_pct);
-            if (!title_ar) return send(res, 400, { error: 'title_required', message_ar: 'اكتب اسم العرض.' });
-            if (!Number.isFinite(discount) || discount < 0 || discount > 100) return send(res, 400, { error: 'bad_discount', message_ar: 'الخصم لازم يكون رقم من 0 إلى 100.' });
+            if (!title_ar) return send(res, 400, { error: 'title_required', message_ar: 'أدخل اسم العرض.' });
+            if (!Number.isFinite(discount) || discount < 0 || discount > 100) return send(res, 400, { error: 'bad_discount', message_ar: 'يجب أن تكون نسبة الخصم رقمًا بين 0 و100.' });
             const offer = store.insert('offers', { brand_id: offersMatch[1], title_ar, discount_pct: discount, active: true, demo: false, source: 'tahakkum' });
             const propagation = await propagateToApps(store, offersMatch[1], 'offer', { offer });
             store.update('offers', offer.id, { platform_status: propagation });
@@ -1460,12 +1460,12 @@ const server = http.createServer(async (req, res) => {
         if (posMatch && req.method === 'POST') {
             const body = await readBody(req);
             const base_url = String(body.base_url || '').trim().replace(/\/$/, '');
-            if (base_url && (!/^https:\/\//i.test(base_url) || (process.env.ALLOW_PRIVATE_API_URLS !== '1' && isPrivateApiUrl(base_url)))) return send(res, 400, { error: 'pos_base_must_be_https', message_ar: 'رابط الكاشير لازم يكون https:// عام، مش عنوان داخلي.' });
+            if (base_url && (!/^https:\/\//i.test(base_url) || (process.env.ALLOW_PRIVATE_API_URLS !== '1' && isPrivateApiUrl(base_url)))) return send(res, 400, { error: 'pos_base_must_be_https', message_ar: 'يجب أن يكون رابط نظام نقطة البيع عنوان HTTPS عامًا، لا عنوانًا داخليًا.' });
             for (const key of ['orders_path', 'status_path']) {
                 const v = String(body[key] || '').trim();
-                if (v && (!v.startsWith('/') || v.startsWith('//') || /\s/.test(v))) return send(res, 400, { error: 'bad_pos_path', message_ar: 'مسار الكاشير لازم يبدأ بـ / وبدون مسافات.' });
+                if (v && (!v.startsWith('/') || v.startsWith('//') || /\s/.test(v))) return send(res, 400, { error: 'bad_pos_path', message_ar: 'يجب أن يبدأ مسار نظام نقطة البيع بـ / وألا يحتوي على مسافات.' });
             }
-            if (body.enabled && body.mode !== 'mock' && !base_url) return send(res, 400, { error: 'pos_base_required', message_ar: 'فعّل الكاشير الرسمي بعد إدخال رابط الكاشير، أو اختر Mock للتجربة.' });
+            if (body.enabled && body.mode !== 'mock' && !base_url) return send(res, 400, { error: 'pos_base_required', message_ar: 'فعّل نظام نقطة البيع الالوضع الرسمي بعد إدخال رابطه، أو اختر الوضع البيانات تجريبية (Mock) للاختبار.' });
             const brand = store.one('brands', (b) => b.id === posMatch[1]);
             if (!brand) return send(res, 404, { error: 'not_found' });
             store.update('brands', brand.id, {
@@ -1538,10 +1538,10 @@ const server = http.createServer(async (req, res) => {
                 menu_path: String(body.menu_path || '').trim(),
                 offer_path: String(body.offer_path || '').trim(),
                 ops_path: String(body.ops_path || '').trim() };
-            if (api_config.base_url && (!/^https:\/\//i.test(api_config.base_url) || (process.env.ALLOW_PRIVATE_API_URLS !== '1' && isPrivateApiUrl(api_config.base_url)))) return send(res, 400, { error: 'api_base_must_be_https', message_ar: 'رابط API لازم يكون https:// عام، مش عنوان داخلي.' });
+            if (api_config.base_url && (!/^https:\/\//i.test(api_config.base_url) || (process.env.ALLOW_PRIVATE_API_URLS !== '1' && isPrivateApiUrl(api_config.base_url)))) return send(res, 400, { error: 'api_base_must_be_https', message_ar: 'يجب أن يكون رابط واجهة برمجة التطبيقات عنوان HTTPS عامًا، لا عنوانًا داخليًا.' });
             for (const key of ['orders_path', 'menu_path', 'offer_path', 'ops_path']) {
                 const v = api_config[key];
-                if (v && (!v.startsWith('/') || v.startsWith('//') || /\s/.test(v))) return send(res, 400, { error: 'bad_api_path', message_ar: 'مسارات API لازم تبدأ بـ / وبدون مسافات.' });
+                if (v && (!v.startsWith('/') || v.startsWith('//') || /\s/.test(v))) return send(res, 400, { error: 'bad_api_path', message_ar: 'يجب أن تبدأ مسارات واجهة برمجة التطبيقات بـ / وألا تحتوي على مسافات.' });
             }
             let acc = store.one('platform_accounts', (a) => a.brand_id === accMatch[1] && a.platform === platform);
             // Merge secrets field-by-field: saving only a webhook secret (or
@@ -1585,7 +1585,7 @@ const server = http.createServer(async (req, res) => {
     } catch (e) {
         if (e && e.status && e.code) return send(res, e.status, { error: e.code });
         console.error('[tahakkum] request failed:', e && e.message ? e.message : e);
-        return send(res, 500, { error: 'server_error', message_ar: 'حصل خطأ داخلي. حاول مرة أخرى.' });
+        return send(res, 500, { error: 'server_error', message_ar: 'حدث خطأ داخلي. يرجى المحاولة مجددًا.' });
     }
 });
 

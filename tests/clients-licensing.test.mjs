@@ -110,7 +110,7 @@ try {
     // Duplicate email rejected; non-owner cannot create clients.
     const dup = await req('POST', '/api/admin/merchants', { cookie: owner.cookie, body: { restaurant_name: 'X', email: 'client1@test.local' } });
     assert.equal(dup.status, 409, 'duplicate email');
-    assert.match(dup.json.message_ar || '', /مستخدم من قبل/, 'duplicate email Arabic message');
+    assert.match(dup.json.message_ar || '', /مستخدم بالفعل/, 'duplicate email Arabic message');
 
     // Specific Arabic validation messages (regression: 6-digit initial
     // password used to surface only a generic failure in the UI).

@@ -46,7 +46,7 @@ try {
         assert.ok(page.includes(`id="${id}"`), `brand selector UI ${id}`);
     }
     assert.ok(page.includes('/api/brands-compare'), 'comparison view wired');
-    assert.ok(page.includes('بدون حد'), 'unlimited brands labelled');
+    assert.ok(page.includes('دون حد أقصى'), 'unlimited brands labelled');
 
     const owner = await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'owner-test-password-123' } });
     assert.equal(owner.status, 200, 'owner login');

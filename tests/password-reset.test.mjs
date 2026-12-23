@@ -65,7 +65,7 @@ try {
     // Client-creation variants: specific Arabic errors, owner-only guard.
     const dup = await req('POST', '/api/admin/merchants', { cookie: owner.cookie, body: {
         restaurant_name: 'Test', email: 'client@test.local', password: 'client-pass-123', license_days: 365, max_brands: 1 } });
-    assert.equal(dup.status, 409); assert.match(dup.json.message_ar, /مستخدم من قبل/);
+    assert.equal(dup.status, 409); assert.match(dup.json.message_ar, /مستخدم بالفعل/);
     const client = await req('POST', '/api/login', { body: { email: 'client@test.local', password: 'client-pass-123', terms_accepted: true } });
     assert.equal(client.status, 200, 'client login');
     const sneaky = await req('POST', '/api/admin/merchants', { cookie: client.cookie, body: {
