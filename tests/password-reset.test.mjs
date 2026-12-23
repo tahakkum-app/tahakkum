@@ -48,6 +48,11 @@ try {
     const page = await (await fetch(base + '/')).text();
     assert.ok(page.includes('id="forgotBtn"'), 'forgot button on login page');
     assert.ok(page.includes('id="resetPanel"'), 'reset panel on login page');
+    // After a reset the login form is prefilled with the client's email and
+    // the exact new password, so signing in cannot fail on a stale email
+    // (e.g. the owner's) or a browser-autofilled old password.
+    assert.ok(page.includes("$('loginEmail').value = j.email"), 'reset prefills client email');
+    assert.ok(page.includes("$('loginPass').value = np"), 'reset prefills new password');
     assert.ok(!page.includes('لا توجد استعادة بالبريد'), 'old no-recovery text gone');
 
     const owner = await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'owner-test-password-123' } });
@@ -98,12 +103,15 @@ try {
     assert.equal(short.status, 400); assert.equal(short.json.error, 'password_min10_required');
     const done = await req('POST', '/api/reset-password', { body: { token: token1, newPassword: 'brand-new-pass-1' } });
     assert.equal(done.status, 200, 'reset with owner link: ' + JSON.stringify(done.json));
+    assert.equal(done.json.email, 'client@test.local', 'reset returns the client email for login prefill');
     const reuse = await req('POST', '/api/reset-password', { body: { token: token1, newPassword: 'brand-new-pass-2' } });
     assert.equal(reuse.status, 400, 'single-use: reuse rejected');
     assert.equal((await req('GET', '/api/me', { cookie: client.cookie })).status, 401, 'old session invalidated');
     assert.equal((await req('POST', '/api/login', { body: { email: 'client@test.local', password: 'client-pass-123', terms_accepted: true } })).status, 401, 'old password dead');
-    const relogin = await req('POST', '/api/login', { body: { email: 'client@test.local', password: 'brand-new-pass-1', terms_accepted: true } });
+    let relogin = await req('POST', '/api/login', { body: { email: done.json.email, password: 'brand-new-pass-1', terms_accepted: true } });
     assert.equal(relogin.status, 200, 'login with reset password');
+    relogin = await req('POST', '/api/login', { body: { email: ' Client@Test.Local ', password: 'brand-new-pass-1', terms_accepted: true } });
+    assert.equal(relogin.status, 200, 'login email trimmed/lowercased');
     list = await req('GET', '/api/admin/merchants', { cookie: owner.cookie });
     row = list.json.merchants.find((m) => m.id === clientId);
     assert.equal(row.password_reset_requested_at, null, 'pending request cleared after reset');

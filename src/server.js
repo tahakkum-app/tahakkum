@@ -545,7 +545,7 @@ const server = http.createServer(async (req, res) => {
     try {
         if (url.pathname === '/api/login' && req.method === 'POST') {
             const { email, password, terms_accepted } = await readBody(req);
-            const u = store.one('users', (x) => x.email === String(email || '').toLowerCase());
+            const u = store.one('users', (x) => x.email === String(email || '').trim().toLowerCase());
             if (!u || passwordChanges.has(u.id) || !verifyPassword(password || '', u.password_hash)) return send(res, 401, { error: 'invalid_credentials' });
             const block = licenseBlock(u);
             if (block) return send(res, 403, licenseBlockedBody(block, licenseFor(u)));
@@ -622,12 +622,21 @@ const server = http.createServer(async (req, res) => {
             }
             store.update('password_resets', row.id, { used_at: new Date().toISOString() });
             store.update('users', u.id, { password_hash: hashPassword(newPassword) });
+            // Prove the new password actually verifies before claiming
+            // success, so "password set" can never be followed by
+            // "credentials incorrect" for the same password.
+            const saved = store.one('users', (x) => x.id === u.id);
+            if (!saved || !verifyPassword(newPassword, saved.password_hash)) {
+                return send(res, 500, { error: 'password_reset_failed',
+                    message_ar: 'تعذر حفظ كلمة المرور الجديدة. اطلب رابط استعادة جديدًا وحاول مرة أخرى.',
+                    message_en: 'The new password could not be saved. Request a new reset link and try again.' });
+            }
             // Single-use + every existing session dies with the old password.
             store.remove('password_resets', (x) => x.user_id === u.id && x.id !== row.id);
             store.remove('sessions', (x) => x.user_id === u.id);
             store.insert('audit_log', { actor: u.email, action: 'password_reset_completed', tenant_id: u.id });
             await store.flush();
-            return send(res, 200, { ok: true,
+            return send(res, 200, { ok: true, email: u.email,
                 message_ar: 'تم تعيين كلمة المرور الجديدة. سجّل دخولك بها الآن.',
                 message_en: 'Your new password is set. Sign in with it now.' },
                 { 'set-cookie': 'th_session=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax' });
