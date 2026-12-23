@@ -426,9 +426,16 @@ $('resetSubmit').onclick = async () => {
     resetToken = '';
     $('resetNewPass').value = ''; $('resetConfirmPass').value = '';
     $('resetPanel').classList.add('hidden');
-    $('passwordChanged').textContent = j.message_ar || 'تم تعيين كلمة المرور الجديدة. سجّل دخولك بها الآن.';
+    // Prefill the login form with THIS client's email and the exact new
+    // password just set. Otherwise the form can still hold another
+    // account's email (e.g. the owner's) or a browser-autofilled old
+    // password, and signing in then fails with "credentials incorrect"
+    // even though the reset succeeded.
+    if (j.email) $('loginEmail').value = j.email;
+    $('loginPass').value = np;
+    $('passwordChanged').textContent = (j.message_ar || 'تم تعيين كلمة المرور الجديدة. سجّل دخولك بها الآن.') + (j.email ? ' بريد الدخول: ' + j.email : '');
     $('passwordChanged').classList.remove('hidden');
-    $('loginPass').focus();
+    const t = $('termsAgree'); if (t && !t.checked) t.focus(); else $('loginBtn').focus();
 };
 $('showPass').onclick = () => { const i = $('loginPass'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; $('showPass').textContent = show ? 'إخفاء' : 'إظهار'; };
 $('logoutBtn').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); showLogin(); };
