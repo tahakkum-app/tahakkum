@@ -88,6 +88,63 @@ function publicLicense(lic) {
     return { ...rest, state: lic.status === 'suspended' ? 'suspended'
         : (lic.expires_at && new Date(lic.expires_at) <= new Date() ? 'expired' : 'active') };
 }
+// Client password recovery: single-use, expiring reset tokens. Only the
+// SHA-256 hash is stored; the raw token travels in the reset link (email
+// when configured, or a link the owner generates and hands to the client).
+const RESET_TTL_MS = 30 * 60 * 1000;
+const forgotAttempts = new Map();
+function hashResetToken(token) {
+    return crypto.createHash('sha256').update(String(token)).digest('hex');
+}
+function createPasswordReset(user, source) {
+    // A new request supersedes every earlier unused link for this client.
+    for (const r of store.find('password_resets', (x) => x.user_id === user.id && !x.used_at)) {
+        store.update('password_resets', r.id, { used_at: new Date().toISOString(), superseded: true });
+    }
+    const token = crypto.randomBytes(32).toString('base64url');
+    const row = store.insert('password_resets', {
+        user_id: user.id, token_hash: hashResetToken(token), source,
+        expires_at: new Date(Date.now() + RESET_TTL_MS).toISOString(), used_at: null,
+    });
+    return { token, expires_at: row.expires_at };
+}
+function pendingPasswordReset(userId) {
+    return store.find('password_resets', (x) => x.user_id === userId && !x.used_at
+        && new Date(x.expires_at) > new Date())
+        .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] || null;
+}
+function publicBaseUrl(req) {
+    if (process.env.PUBLIC_BASE_URL) return process.env.PUBLIC_BASE_URL.replace(/\/$/, '');
+    const proto = req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
+    return `${proto}://${req.headers.host}`;
+}
+async function sendPasswordResetEmail(req, user, token, expiresAt) {
+    const resetUrl = `${publicBaseUrl(req)}/?reset_token=${encodeURIComponent(token)}`;
+    const subject = 'استعادة كلمة مرور تحكم';
+    const text = `طلبت استعادة كلمة مرور حسابك في تحكم.\nافتح الرابط التالي لتعيين كلمة مرور جديدة (صالح 30 دقيقة ويُستخدم مرة واحدة):\n${resetUrl}\nلو لم تطلب الاستعادة تجاهل هذه الرسالة.`;
+    try {
+        if (process.env.RESEND_API_KEY && process.env.MAIL_FROM) {
+            const r = await fetch('https://api.resend.com/emails', {
+                method: 'POST',
+                headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+                body: JSON.stringify({ from: process.env.MAIL_FROM, to: [user.email], subject, text }),
+                signal: AbortSignal.timeout(10000),
+            });
+            return r.ok;
+        }
+        if (process.env.MAIL_WEBHOOK_URL) {
+            const r = await fetch(process.env.MAIL_WEBHOOK_URL, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json',
+                    ...(process.env.MAIL_WEBHOOK_KEY ? { authorization: `Bearer ${process.env.MAIL_WEBHOOK_KEY}` } : {}) },
+                body: JSON.stringify({ to: user.email, subject, text, reset_url: resetUrl, expires_at: expiresAt }),
+                signal: AbortSignal.timeout(10000),
+            });
+            return r.ok;
+        }
+    } catch { /* owner-visible fallback below still applies */ }
+    return false;
+}
 function brandTenantBlocked(brandId) {
     const b = store.one('brands', (x) => x.id === brandId);
     if (!b) return false;
@@ -492,8 +549,8 @@ const server = http.createServer(async (req, res) => {
             if (!u || passwordChanges.has(u.id) || !verifyPassword(password || '', u.password_hash)) return send(res, 401, { error: 'invalid_credentials' });
             const block = licenseBlock(u);
             if (block) return send(res, 403, licenseBlockedBody(block, licenseFor(u)));
-            // Terms gate: a client must agree on the login page before any
-            // session is created; without agreement nothing opens.
+            // Terms gate (clients only; the owner is exempt): a client must
+            // agree on the login page before any session is created.
             if (u.role === 'merchant' && terms_accepted !== true) {
                 return send(res, 403, { error: 'terms_not_accepted',
                     message_ar: 'لازم توافق على شروط الاستخدام قبل الدخول.',
@@ -519,6 +576,61 @@ const server = http.createServer(async (req, res) => {
             const token = parseCookies(req).th_session;
             if (token) { store.remove('sessions', (s) => s.token === token); await store.flush(); }
             return send(res, 200, { ok: true }, { 'set-cookie': 'th_session=; HttpOnly; Path=/; Max-Age=0' });
+        }
+        // Forgot password (clients only). Always the same generic answer so
+        // nobody can probe which emails have accounts. Email is sent when
+        // configured (RESEND_API_KEY+MAIL_FROM or MAIL_WEBHOOK_URL); either
+        // way the pending request is visible to the owner in the clients
+        // list, where he can generate a fresh link to hand to the client.
+        if (url.pathname === '/api/forgot-password' && req.method === 'POST') {
+            if (req.headers.origin && !sameOrigin(req)) return send(res, 403, { error: 'forbidden' });
+            const body = await readBody(req).catch(() => ({}));
+            const email = String(body.email || '').trim().toLowerCase();
+            const generic = { ok: true,
+                message_ar: 'لو البريد مسجل كعميل في تحكم، هيوصلك رابط استعادة كلمة المرور على بريدك لو الإرسال مفعّل، وهيظهر طلبك عند مالك الحساب. الرابط صالح 30 دقيقة ويُستخدم مرة واحدة.',
+                message_en: 'If this email is a Tahakkum client, a password reset link will be emailed when mail is enabled, and your request will be visible to the account owner. The link is valid for 30 minutes and can be used once.' };
+            const key = `${email}|${req.socket.remoteAddress || ''}`;
+            const now = Date.now();
+            const attempts = (forgotAttempts.get(key) || []).filter((t) => now - t < 3600000);
+            if (attempts.length >= 5) return send(res, 200, generic);
+            attempts.push(now); forgotAttempts.set(key, attempts);
+            const u = store.one('users', (x) => x.email === email && x.role === 'merchant');
+            if (u && licenseFor(u)) {
+                const { token, expires_at } = createPasswordReset(u, 'forgot');
+                store.insert('audit_log', { actor: u.email, action: 'password_reset_requested', tenant_id: u.id });
+                await store.flush();
+                await sendPasswordResetEmail(req, u, token, expires_at);
+            }
+            return send(res, 200, generic);
+        }
+        if (url.pathname === '/api/reset-password' && req.method === 'POST') {
+            if (req.headers.origin && !sameOrigin(req)) return send(res, 403, { error: 'forbidden' });
+            const body = await readBody(req).catch(() => ({}));
+            const token = String(body.token || '');
+            const newPassword = String(body.newPassword || body.password || '');
+            if (newPassword.length < 10 || newPassword.length > 128) {
+                return send(res, 400, { error: 'password_min10_required',
+                    message_ar: 'كلمة المرور الجديدة لازم تكون 10 أحرف أو أرقام على الأقل.',
+                    message_en: 'The new password must be at least 10 characters.' });
+            }
+            const row = token ? store.one('password_resets', (x) => x.token_hash === hashResetToken(token)) : null;
+            const u = row ? store.one('users', (x) => x.id === row.user_id && x.role === 'merchant') : null;
+            if (!row || !u || row.used_at || new Date(row.expires_at) <= new Date()) {
+                return send(res, 400, { error: 'invalid_or_expired_token',
+                    message_ar: 'رابط الاستعادة غير صحيح أو انتهت صلاحيته. اطلب رابطًا جديدًا من «نسيت كلمة المرور؟».',
+                    message_en: 'This reset link is invalid or has expired. Request a new one.' });
+            }
+            store.update('password_resets', row.id, { used_at: new Date().toISOString() });
+            store.update('users', u.id, { password_hash: hashPassword(newPassword) });
+            // Single-use + every existing session dies with the old password.
+            store.remove('password_resets', (x) => x.user_id === u.id && x.id !== row.id);
+            store.remove('sessions', (x) => x.user_id === u.id);
+            store.insert('audit_log', { actor: u.email, action: 'password_reset_completed', tenant_id: u.id });
+            await store.flush();
+            return send(res, 200, { ok: true,
+                message_ar: 'تم تعيين كلمة المرور الجديدة. سجّل دخولك بها الآن.',
+                message_en: 'Your new password is set. Sign in with it now.' },
+                { 'set-cookie': 'th_session=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax' });
         }
         if (url.pathname === '/health') return send(res, 200, { ok: true, at: new Date().toISOString() });
 
@@ -614,7 +726,7 @@ const server = http.createServer(async (req, res) => {
         if (!url.pathname.startsWith('/api/')) {
             const file = path.join(PUBLIC_DIR, url.pathname === '/' ? 'index.html' : url.pathname);
             if (file.startsWith(PUBLIC_DIR) && fs.existsSync(file) && fs.statSync(file).isFile()) {
-                return send(res, 200, fs.readFileSync(file, 'utf8'), { 'content-type': 'text/html; charset=utf-8' });
+                return send(res, 200, fs.readFileSync(file, 'utf8'), { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
             }
             return send(res, 404, { error: 'not_found' });
         }
@@ -659,6 +771,7 @@ const server = http.createServer(async (req, res) => {
                 ], 'write');
                 user.password_hash = changed.password_hash;
                 store.data.sessions = store.data.sessions.filter((session) => session.user_id !== user.id);
+                store.remove('password_resets', (x) => x.user_id === user.id);
             } catch {
                 return send(res, 500, { error: 'password_change_failed' }, headers);
             } finally {
@@ -694,6 +807,9 @@ const server = http.createServer(async (req, res) => {
             return send(res, 200, { brands });
         }
 
+        if (url.pathname === '/api/admin/merchants' && req.method === 'POST' && user.role !== 'owner') {
+            return send(res, 403, { error: 'owner_only', message_ar: 'إنشاء العميل للمالك فقط. سجّل دخولك بحساب المالك.' });
+        }
         // Client onboarding (owner sells a licensed dashboard per restaurant):
         // creates the tenant login, its license and its first brand. The
         // initial password is owner-chosen or generated and returned ONCE.
@@ -703,7 +819,7 @@ const server = http.createServer(async (req, res) => {
             const restaurant = String(body.restaurant_name || body.brand_ar || body.name || '').trim().slice(0, 120);
             if (!restaurant) return send(res, 400, { error: 'restaurant_name_required', message_ar: 'اكتب اسم المطعم.' });
             if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(res, 400, { error: 'valid_email_required', message_ar: 'اكتب بريد دخول صحيح للعميل.' });
-            if (store.one('users', (u) => u.email === email)) return send(res, 409, { error: 'email_exists', message_ar: 'هذا البريد مستخدم من قبل. استخدم بريدًا آخر للعميل.' });
+            if (store.one('users', (u) => u.email === email)) return send(res, 409, { error: 'email_exists', message_ar: 'هذا البريد مستخدم من قبل، والعميل ممكن يكون اتعمل فعلًا. شوفه في قائمة العملاء فوق، أو استخدم بريدًا آخر.' });
             let password = body.password ? String(body.password) : '';
             let generated = false;
             if (!password) { password = randomToken().replace(/[^a-zA-Z0-9]/g, '').slice(0, 14); generated = true; }
@@ -743,6 +859,10 @@ const server = http.createServer(async (req, res) => {
                     // brand names; only a count is returned for that account.
                     brands: archive ? [] : brands.map((b) => ({ id: b.id, name_ar: b.name_ar, name_en: b.name_en })),
                     brand_count: brands.length,
+                    // Owner-visible fallback: a client asked to recover their
+                    // password (the token itself is never shown here).
+                    password_reset_requested_at: pendingPasswordReset(m.id)?.created_at || null,
+                    password_reset_expires_at: pendingPasswordReset(m.id)?.expires_at || null,
                 };
             });
             return send(res, 200, { merchants });
@@ -783,6 +903,20 @@ const server = http.createServer(async (req, res) => {
             return send(res, 200, { ok: true, license: publicLicense(store.one('licenses', (l) => l.id === lic.id)) });
         }
 
+        // Owner-only fallback: generate a fresh single-use reset link for a
+        // client (shown once to the owner to hand over, e.g. when email
+        // delivery is not configured). Supersedes any earlier link.
+        const resetLinkMatch = url.pathname.match(/^\/api\/admin\/merchants\/([^/]+)\/reset-link$/);
+        if (resetLinkMatch && req.method === 'POST' && user.role === 'owner') {
+            const merchant = store.one('users', (u) => u.id === resetLinkMatch[1] && u.role === 'merchant');
+            if (!merchant) return send(res, 404, { error: 'not_found' });
+            const { token, expires_at } = createPasswordReset(merchant, 'owner');
+            store.insert('audit_log', { actor: user.email, action: 'password_reset_link_generated', merchant: merchant.email });
+            await store.flush();
+            return send(res, 200, { ok: true, expires_at,
+                reset_url: `${publicBaseUrl(req)}/?reset_token=${encodeURIComponent(token)}` });
+        }
+
         // Owner-only: reset a client password (returned once, sessions revoked).
         const resetMatch = url.pathname.match(/^\/api\/admin\/merchants\/([^/]+)\/reset-password$/);
         if (resetMatch && req.method === 'POST' && user.role === 'owner') {
@@ -793,6 +927,7 @@ const server = http.createServer(async (req, res) => {
             if (password.length < 8) return send(res, 400, { error: 'password_min8_required', message_ar: 'كلمة المرور لازم تكون 8 أحرف أو أرقام على الأقل.' });
             store.update('users', merchant.id, { password_hash: hashPassword(password) });
             store.remove('sessions', (x) => x.user_id === merchant.id);
+            store.remove('password_resets', (x) => x.user_id === merchant.id);
             store.insert('audit_log', { actor: user.email, action: 'client_password_reset', merchant: merchant.email });
             await store.flush();
             return send(res, 200, { ok: true, generated_password: password });
@@ -820,6 +955,7 @@ const server = http.createServer(async (req, res) => {
             store.remove('brands', (b) => brandIds.has(b.id));
             store.remove('licenses', (l) => l.tenant_id === merchant.id);
             store.remove('sessions', (x) => x.user_id === merchant.id);
+            store.remove('password_resets', (x) => x.user_id === merchant.id);
             store.remove('users', (u) => u.id === merchant.id);
             store.insert('audit_log', { actor: user.email, action: 'client_removed', merchant: merchant.email, brands: removed.brands });
             await store.flush();

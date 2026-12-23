@@ -1,4 +1,4 @@
-// Terms gate + anti-sharing: client must agree on login page before any
+// Terms gate (clients only; owner exempt) + anti-sharing: client must agree before any
 // session; one active session per client (new login kills the old one).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -32,16 +32,21 @@ try {
         await new Promise((r) => setTimeout(r, 200));
         if (i === 49) throw new Error('server did not start: ' + log.slice(-500));
     }
-    // Login page carries the exact red terms + agreement checkbox, disabled button.
+    // Login page carries the exact red client-only terms + checkbox; the
+    // login button is NOT disabled (owner signs in without agreeing).
     const page = await (await fetch(base + '/')).text();
     assert.ok(page.includes('شروط الاستخدام'), 'terms title on login page');
     assert.ok(page.includes('هذا الترخيص خاص بالمطعم/العميل المسمى في الحساب فقط. ممنوع إعادة بيع الحساب أو مشاركته أو نقله لطرف آخر، وممنوع استخدام تحكم لمطعم غير المرخص له. يحق لإدارة تحكم إيقاف الترخيص عند المخالفة أو انتهاء مدة الاشتراك.'), 'exact terms text');
     assert.ok(page.includes('id="termsAgree"'), 'agreement checkbox');
     assert.ok(page.includes('تمت الموافقة على الشروط.'), 'agreement label');
     assert.ok(page.includes('#b71c1c'), 'terms in red');
+    assert.ok(page.includes('شروط الاستخدام (للعميل فقط)'), 'terms labelled clients only');
+    assert.ok(!page.includes('id="loginBtn" style="width:100%" disabled'), 'login button not blocked for owner');
 
-    const owner = await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'owner-test-password-123', terms_accepted: true } });
-    assert.equal(owner.status, 200, 'owner login');
+    const owner = await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'owner-test-password-123' } });
+    assert.equal(owner.status, 200, 'owner login without terms agreement');
+    const ownerFalse = await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'owner-test-password-123', terms_accepted: false } });
+    assert.equal(ownerFalse.status, 200, 'owner exempt even with terms_accepted=false');
     const created = await req('POST', '/api/admin/merchants', { cookie: owner.cookie, body: {
         restaurant_name: 'Test', contact_name: 'Manager', email: 'client@test.local', password: 'client-pass-123', license_days: 365, max_brands: 1 } });
     assert.equal(created.status, 200, 'create client: ' + JSON.stringify(created.json));
