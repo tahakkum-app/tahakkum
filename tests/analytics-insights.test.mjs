@@ -46,14 +46,18 @@ try {
     await req('PATCH', `/api/brands/${brandId}/commission`, { cookie: owner.cookie, body: { platform: 'jahez', rate: 20 } });
     await req('PATCH', `/api/brands/${brandId}/commission`, { cookie: owner.cookie, body: { platform: 'keeta', rate: 10 } });
     // Seed real orders through official webhooks: jahez 3x100, keeta 1x100 + cancelled.
+    for (const p of ['jahez', 'keeta']) {
+        await req('POST', `/api/brands/${brandId}/platform-accounts`, { cookie: owner.cookie,
+            body: { platform: p, merchant_id: 'm-' + p, mode: 'mock', contract_status: 'not_started' } });
+    }
     const today = new Date().toISOString();
     const hook = async (platform, key, order) => {
         const r = await fetch(base + '/api/webhooks/' + platform, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key }, body: JSON.stringify({ order }) });
         assert.equal(r.status, 200, platform + ' webhook ' + await r.text());
     };
-    for (const id of ['J1','J2','J3']) await hook('jahez', 'jz-test-key', { id, status: 'delivered', total: 100, createdAt: today });
-    await hook('keeta', 'kt-test-key', { id: 'K1', status: 'delivered', total: 100, createdAt: today });
-    await hook('keeta', 'kt-test-key', { id: 'K2', status: 'cancelled', total: 50, createdAt: today });
+    for (const id of ['J1','J2','J3']) await hook('jahez', 'jz-test-key', { id, status: 'delivered', total: 100, createdAt: today, merchant_id: 'm-jahez' });
+    await hook('keeta', 'kt-test-key', { id: 'K1', status: 'delivered', total: 100, createdAt: today, merchant_id: 'm-keeta' });
+    await hook('keeta', 'kt-test-key', { id: 'K2', status: 'cancelled', total: 50, createdAt: today, merchant_id: 'm-keeta' });
     const an = await req('GET', `/api/brands/${brandId}/analytics?days=7`, { cookie: owner.cookie });
     assert.equal(an.status, 200);
     const ins = an.json.insights;
