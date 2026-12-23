@@ -131,8 +131,9 @@ function pendingPasswordReset(userId) {
 }
 function publicBaseUrl(req) {
     if (process.env.PUBLIC_BASE_URL) return process.env.PUBLIC_BASE_URL.replace(/\/$/, '');
-    const proto = req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
-    return `${proto}://${req.headers.host}`;
+    const host = String(req.headers.host || '');
+    if (/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host)) return `http://${host}`;
+    return 'https://tahakkum.onrender.com';
 }
 async function sendPasswordResetEmail(req, user, token, expiresAt) {
     const resetUrl = `${publicBaseUrl(req)}/?reset_token=${encodeURIComponent(token)}`;
@@ -182,7 +183,7 @@ function brandTenantBlocked(brandId) {
 
 function send(res, code, body, headers = {}) {
     const payload = typeof body === 'string' ? body : JSON.stringify(body);
-    res.writeHead(code, { 'content-type': typeof body === 'string' ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8', ...NO_CACHE_HEADERS, ...headers });
+    res.writeHead(code, { 'content-type': typeof body === 'string' ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff', 'x-frame-options': 'SAMEORIGIN', 'referrer-policy': 'same-origin', ...NO_CACHE_HEADERS, ...headers });
     res.end(payload);
 }
 
@@ -354,7 +355,7 @@ function validateMenuItem(body) {
     if (stock.error) return { error: stock.error };
     return { fields: {
         stock_quantity: null, low_stock_threshold: 5, low_stock_alert_enabled: true, ...stock.patch,
-        available: available !== false,
+        available: !(available === false || available === 'false' || available === 0),
         ...(stock.patch.stock_quantity === 0 ? { available: false, stock_auto_unavailable: true } : {}),
         name_ar: String(name_ar).trim(), price: priceNum,
         category_ar: String(category_ar || '').trim().slice(0, 80) || 'عام',
@@ -750,7 +751,10 @@ const server = http.createServer(async (req, res) => {
             const existing = store.one('orders', (o) => o.brand_id === acc.brand_id && o.platform === platform && o.platform_order_id === mapped.platform_order_id);
             let order;
             if (existing) {
-                store.update('orders', existing.id, { status: autoAcceptedStatus(mapped.status), auto_accepted_at: existing.auto_accepted_at || (autoAcceptedStatus(mapped.status) === 'accepted' ? new Date().toISOString() : existing.auto_accepted_at), gross: mapped.gross || existing.gross, net: mapped.net ?? existing.net, demo: false, source: 'api_webhook' });
+                const incoming = autoAcceptedStatus(mapped.status);
+                const terminal = /(cancel|reject|refund|fail|completed|delivered|taken)/.test(String(existing.status || '').toLowerCase());
+                const nextStatus = terminal && !/(cancel|reject|refund|fail|completed|delivered|taken)/.test(incoming) ? existing.status : incoming;
+                store.update('orders', existing.id, { status: nextStatus, auto_accepted_at: existing.auto_accepted_at || (nextStatus === 'accepted' ? new Date().toISOString() : existing.auto_accepted_at), gross: mapped.gross || existing.gross, net: mapped.net ?? existing.net, demo: false, source: 'api_webhook' });
                 order = store.one('orders', (o) => o.id === existing.id);
             } else {
                 order = store.insert('orders', {
@@ -793,9 +797,18 @@ const server = http.createServer(async (req, res) => {
             if (brandTenantBlocked(brand.id)) return send(res, 403, { error: 'license_inactive' });
             const status = String(payload.status || '');
             if (!POS_STATUSES.includes(status)) return send(res, 400, { error: 'bad_status', statuses: POS_STATUSES });
+            const posId = String(payload.pos_order_id || '').trim();
+            const platformId = String(payload.platform_order_id || '').trim();
+            if (!posId && !platformId) return send(res, 400, { error: 'order_id_required' });
             const order = store.one('orders', (o) => o.brand_id === brand.id &&
-                (o.pos_order_id === String(payload.pos_order_id || '') || o.platform_order_id === String(payload.platform_order_id || '')));
+                ((posId && o.pos_order_id === posId) || (platformId && o.platform_order_id === platformId)));
             if (!order) return send(res, 404, { error: 'order_not_found' });
+            const curTerminal = /(cancel|reject|refund|fail|completed|delivered|taken)/.test(String(order.status || '').toLowerCase());
+            if (curTerminal && !['delivered','cancelled','rejected'].includes(status)) {
+                // Late cashier callback must not revive a finished order.
+                await store.flush();
+                return send(res, 200, { ok: true, ignored: 'order_terminal', order: order.platform_order_id, pos_status: order.pos_status || null });
+            }
             store.update('orders', order.id, { pos_status: status, status: status === 'delivered' ? 'completed' : (status === 'rejected' ? 'cancelled' : status), pos_status_at: new Date().toISOString() });
             const posInventory = applyOrderInventory(store, store.one('orders', (o) => o.id === order.id), []);
             await propagateInventoryAvailability(store, brand.id, posInventory.changes);
@@ -960,7 +973,8 @@ const server = http.createServer(async (req, res) => {
         if (url.pathname === '/api/brands' && req.method === 'GET') {
             // Owner is admin-only: no brands on the owner page/API.
             if (user.role === 'owner') return send(res, 200, { brands: [] });
-            const brands = store.find('brands', (b) => b.tenant_id === user.id);
+            const brands = store.find('brands', (b) => b.tenant_id === user.id)
+                .map(({ pos_vault_ref, ...b }) => b);
             return send(res, 200, { brands });
         }
 
@@ -1333,7 +1347,7 @@ const server = http.createServer(async (req, res) => {
             const item = store.one('menu_items', (m) => m.id === menuMatch[2] && m.brand_id === menuMatch[1]);
             if (!item) return send(res, 404, { error: 'not_found' });
             const patch = {};
-            if (body.available !== undefined) { patch.available = !!body.available; patch.stock_auto_unavailable = false; } // manual 86 stop/resume
+            if (body.available !== undefined) { patch.available = body.available === true || body.available === 'true' || body.available === 1; patch.stock_auto_unavailable = false; } // manual 86 stop/resume
             if (body.name_ar !== undefined) { if (!String(body.name_ar).trim()) return send(res, 400, { error: 'name_required' }); patch.name_ar = String(body.name_ar).trim(); }
             if (body.price !== undefined) { const n = Number(body.price); if (!Number.isFinite(n) || n < 0) return send(res, 400, { error: 'bad_price' }); patch.price = n; }
             if (body.category_ar !== undefined) patch.category_ar = String(body.category_ar).trim() || 'عام';
@@ -1367,6 +1381,9 @@ const server = http.createServer(async (req, res) => {
 
         const offersMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/offers$/);
         if (offersMatch && !canAccess(offersMatch[1])) return send(res, 403, { error: 'forbidden' });
+        if (offersMatch && req.method === 'GET') {
+            return send(res, 200, { offers: store.find('offers', (o) => o.brand_id === offersMatch[1] && o.demo !== true) });
+        }
         if (offersMatch && req.method === 'POST') {
             const body = await readBody(req);
             const title_ar = String(body.title_ar || '').trim().slice(0, 160);
@@ -1386,7 +1403,7 @@ const server = http.createServer(async (req, res) => {
             const { active } = await readBody(req);
             const offer = store.one('offers', (o) => o.id === offerMatch[2] && o.brand_id === offerMatch[1]);
             if (!offer) return send(res, 404, { error: 'not_found' });
-            store.update('offers', offer.id, { active: !!active });
+            store.update('offers', offer.id, { active: active === true || active === 'true' || active === 1 });
             const propagation = await propagateToApps(store, offerMatch[1], 'offer', { offer: store.one('offers', (o) => o.id === offer.id) });
             store.update('offers', offer.id, { platform_status: propagation });
             await store.flush();
@@ -1426,8 +1443,8 @@ const server = http.createServer(async (req, res) => {
             }
             store.update('brands', opsMatch[1], { ops_config: {
                 auto_accept: true, // automatic only; manual acceptance does not exist
-                branch_open: 'branch_open' in body ? body.branch_open !== false : existingOps.branch_open !== false,
-                menu_sync: 'menu_sync' in body ? body.menu_sync !== false : existingOps.menu_sync !== false,
+                branch_open: 'branch_open' in body ? !(body.branch_open === false || body.branch_open === 'false' || body.branch_open === 0) : existingOps.branch_open !== false,
+                menu_sync: 'menu_sync' in body ? !(body.menu_sync === false || body.menu_sync === 'false' || body.menu_sync === 0) : existingOps.menu_sync !== false,
                 alerts, updated_at: new Date().toISOString() } });
             const ops = store.one('brands',(b)=>b.id===opsMatch[1]).ops_config;
             const propagation = await propagateToApps(store, opsMatch[1], 'ops', { ops });
@@ -1474,7 +1491,7 @@ const server = http.createServer(async (req, res) => {
         const accMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/platform-accounts$/);
         if (accMatch && !canAccess(accMatch[1])) return send(res, 403, { error: 'forbidden' });
         const safeAccount = (a) => {
-            const { vault_ref, username, last_import_at, webhook_branch_id, ...safe } = a;
+            const { vault_ref, username, last_import_at, webhook_branch_id, api_key, api_secret, webhook_secret, client_secret, pos_vault_ref, ...safe } = a;
             return { ...safe, merchant_id: a.merchant_id || '',
                 contract_status: CONTRACT_STATUSES.includes(a.contract_status) ? a.contract_status : 'not_started',
                 api_mode: a.api_config?.mode || a.api_mode || 'live',

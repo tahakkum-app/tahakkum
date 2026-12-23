@@ -57,8 +57,11 @@ export function startScheduler(store, log = console.log) {
             for (const o of result.orders) {
                 const ex = store.find('orders', (x) => x.brand_id === acc.brand_id && x.platform === acc.platform && x.platform_order_id === o.platform_order_id);
                 if (ex.length) {
-                    store.update('orders', ex[0].id, { status: autoAcceptedStatus(o.status),
-                        auto_accepted_at: ex[0].auto_accepted_at || (autoAcceptedStatus(o.status) === 'accepted' ? new Date().toISOString() : ex[0].auto_accepted_at),
+                    const incoming = autoAcceptedStatus(o.status);
+                    const terminal = /(cancel|reject|refund|fail|completed|delivered|taken)/.test(String(ex[0].status || '').toLowerCase());
+                    const nextStatus = terminal && !/(cancel|reject|refund|fail|completed|delivered|taken)/.test(incoming) ? ex[0].status : incoming;
+                    store.update('orders', ex[0].id, { status: nextStatus,
+                        auto_accepted_at: ex[0].auto_accepted_at || (nextStatus === 'accepted' ? new Date().toISOString() : ex[0].auto_accepted_at),
                         gross: o.gross || ex[0].gross, net: o.net ?? ex[0].net,
                         commission_rate: o.commission_rate ?? ex[0].commission_rate,
                         demo: false, source: ex[0].source || 'api_sync',
@@ -80,11 +83,12 @@ export function startScheduler(store, log = console.log) {
             store.update('sync_jobs', job.id, { status: 'done', rows_pulled: result.orders.length, finished_at: new Date().toISOString() });
             await store.flush();
         } else {
-            const failures = (acc.consecutive_failures || 0) + 1;
+            const freshAcc = store.one('platform_accounts', (a) => a.id === acc.id) || acc;
+            const failures = (freshAcc.consecutive_failures || 0) + 1;
             const reasonStatus = result.reason === 'api_auth_failed' ? 'invalid_credentials' : null;
             store.update('platform_accounts', acc.id, {
                 consecutive_failures: failures,
-                status: reasonStatus || (failures >= MAX_CONSECUTIVE_FAILURES ? 'broken' : acc.status),
+                status: reasonStatus || (failures >= MAX_CONSECUTIVE_FAILURES ? 'broken' : freshAcc.status),
             });
             store.update('sync_jobs', job.id, { status: 'failed', error: result.detail ? `${result.reason} ${result.detail}`.slice(0, 2000) : result.reason, finished_at: new Date().toISOString() });
             await store.flush();
@@ -113,7 +117,9 @@ export function startScheduler(store, log = console.log) {
         // Suspended/expired clients stop syncing until renewed.
         // API-only: only contracted accounts with keys (or explicit mock
         // mode) are polled. Uncontracted apps never hit the network.
-        const accounts = store.find('platform_accounts', (a) => (a.status === 'active' || a.status === 'pending')
+        const retryAfter = Date.now() - 6 * 60 * 60 * 1000;
+        const accounts = store.find('platform_accounts', (a) => (a.status === 'active' || a.status === 'pending'
+            || ((a.status === 'broken' || a.status === 'invalid_credentials') && (!a.last_sync_at || new Date(a.last_sync_at).getTime() < retryAfter)))
             && (['keys_received','live'].includes(a.contract_status) || a.api_mode === 'mock' || a.api_config?.mode === 'mock')
             && !tenantLicenseBlocked(a.brand_id));
         for (const acc of accounts) await syncAccount(acc);

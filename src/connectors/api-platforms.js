@@ -182,7 +182,7 @@ export function apiConnector(platform, { fetchImpl = fetch } = {}) {
         const url = new URL(cfg.base_url + (path.startsWith('/') ? path : '/' + path));
         if (since) url.searchParams.set('from', since);
         if (cfg.merchant_id && !cfg.orders_path.includes('{')) url.searchParams.set('merchant_id', cfg.merchant_id);
-        const res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(15000) });
+        const res = await fetchImpl(url, { headers, redirect: 'error', signal: AbortSignal.timeout(15000) });
         if (res.status === 401 || res.status === 403) return { ok:false, reason:'api_auth_failed', orders:[] };
         if (res.status === 429) return { ok:false, reason:'rate_limited', orders:[] };
         if (!res.ok) return { ok:false, reason:`api_http_${res.status}`, orders:[] };
@@ -198,7 +198,7 @@ export function apiConnector(platform, { fetchImpl = fetch } = {}) {
           if (!(totalPages >= page || hasNext)) break;
           const pageUrl = new URL(url);
           pageUrl.searchParams.set('page', String(page));
-          const pageRes = await fetchImpl(pageUrl, { headers, signal: AbortSignal.timeout(15000) });
+          const pageRes = await fetchImpl(pageUrl, { headers, redirect: 'error', signal: AbortSignal.timeout(15000) });
           if (!pageRes.ok) break;
           pageBody = await pageRes.json().catch(() => null);
           if (!pageBody) break;
@@ -225,7 +225,7 @@ export function apiConnector(platform, { fetchImpl = fetch } = {}) {
         const headers = { 'content-type':'application/json', accept:'application/json', ...(await authHeaders(platform, cfg, fetchImpl)) };
         const path = (cfg[`${action}_path`] || paths[action] || '/commands').replace('{merchant_id}', encodeURIComponent(cfg.merchant_id));
         const res = await fetchImpl(cfg.base_url + (path.startsWith('/') ? path : '/' + path),
-          { method:'POST', headers, signal: AbortSignal.timeout(15000), body: JSON.stringify({ merchant_id: cfg.merchant_id, action, ...payload }) });
+          { method:'POST', redirect:'error', headers, signal: AbortSignal.timeout(15000), body: JSON.stringify({ merchant_id: cfg.merchant_id, action, ...payload }) });
         if (res.status === 401 || res.status === 403) return { ok:false, reason:'api_auth_failed' };
         if (res.status === 429) return { ok:false, reason:'rate_limited' };
         if (!res.ok) return { ok:false, reason:`api_http_${res.status}` };

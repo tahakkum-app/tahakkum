@@ -89,6 +89,7 @@ export function applyOrderInventory(store, order, lines) {
             }));
         }
     }
+    if (shouldHold && !rows.length) return { applied: false, changes: [], reason: 'no_items_yet' };
     const sign = shouldHold ? -1 : 1;
     const changes = [];
     for (const row of rows) {
