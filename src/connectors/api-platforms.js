@@ -81,7 +81,7 @@ export function resolveConfig(platform, account = {}, secretRaw = '') {
     mode: pick(saved.mode, account.api_mode, env.mode, process.env.TAHAKKUM_API_MOCK === '1' ? 'mock' : 'live'),
     base_url: pick(saved.base_url, env.base_url, def.default_base_url).replace(/\/$/, ''),
     orders_path: pick(saved.orders_path, env.orders_path, def.default_orders_path),
-    merchant_id: pick(saved.merchant_id, account.merchant_id, account.username, env.merchant_id),
+    merchant_id: pick(saved.merchant_id, account.merchant_id, env.merchant_id),
     api_key: pick(secret.api_key, secret.client_id, saved.api_key, env.api_key),
     api_secret: pick(secret.api_secret, secret.client_secret, env.api_secret),
     client_id: pick(secret.client_id, secret.api_key, env.api_key),

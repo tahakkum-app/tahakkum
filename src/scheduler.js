@@ -12,7 +12,7 @@ const MAX_CONSECUTIVE_FAILURES = 3;
 
 // ToYou sync is paused by default (owner stop order 2026-12-19: no ToYou
 // login/sync/pulling at all until he explicitly reverses it). The scheduler
-// must not retry a linked ToYou account on its own, and manual sync is
+// must not retry a linked ToYou account on its own, and API sync is
 // refused too. Re-enable only by setting TAHAKKUM_ENABLE_TOYOU_SYNC=1.
 export function platformSyncPaused(platform, env = process.env) {
     return platform === 'toyou' && env.TAHAKKUM_ENABLE_TOYOU_SYNC !== '1';

@@ -26,12 +26,13 @@ const store = fakeStore({
   platform_accounts: [
     { id: 'a1', brand_id: 'b1', platform: 'toyou', status: 'active', username: 'old' },
     { id: 'a2', brand_id: 'b1', platform: 'hungerstation', status: 'active', username: 'old' },
-    { id: 'a3', brand_id: 'b1', platform: 'jahez', contract_status: 'keys_received', api_config: { mode: 'live' } },
+    { id: 'a3', brand_id: 'b1', platform: 'jahez', contract_status: 'keys_received', api_config: { mode: 'live' }, username: 'old', last_import_at: 'x', webhook_branch_id: 'br1' },
     { id: 'a4', brand_id: 'b2', platform: 'keeta', contract_status: 'live', api_config: { mode: 'live' } },
   ],
   sync_jobs: [
     { id: 'j1', brand_id: 'b1', platform: 'toyou', platform_account_id: 'a1' },
     { id: 'j2', brand_id: 'b1', platform: 'jahez', platform_account_id: 'a3' },
+    { id: 'j3', brand_id: 'b1', platform: 'jahez', type: 'file_import' },
   ],
   pull_requests: [{ id: 'p1', brand_id: 'b1', platform: 'toyou' }],
   orders: [
@@ -39,6 +40,7 @@ const store = fakeStore({
     { id: 'o2', brand_id: 'b1', platform: 'jahez', demo: true },
     { id: 'o3', brand_id: 'b1', platform: 'jahez', demo: false },
     { id: 'o4', brand_id: 'b2', platform: 'keeta', demo: false },
+    { id: 'o5', brand_id: 'b1', platform: 'jahez', demo: false, source: 'file_import' },
   ],
   order_items: [{ id: 'i1', order_id: 'o1' }, { id: 'i3', order_id: 'o3' }],
   menu_items: [{ id: 'm1', brand_id: 'b1', demo: true }, { id: 'm2', brand_id: 'b1', demo: false }],
@@ -55,8 +57,11 @@ assert.deepEqual(store.data.brands.map((b) => b.id), ['b1']);
 assert.deepEqual(store.data.brands[0].commission_rates, { jahez: 15 });
 assert.deepEqual(store.data.sync_jobs.map((j) => j.id), ['j2']);
 assert.equal(store.data.pull_requests.length, 0);
-assert.deepEqual(store.data.menu_items.map((m) => m.id), ['m2']);
-assert.equal(store.data.offers.length, 0);
+assert.deepEqual(store.data.menu_items.map((m) => m.id), ['m1', 'm2'], 'manual menu kept');
+assert.equal(store.data.offers.length, 1, 'manual offers kept');
+assert.equal('username' in store.data.platform_accounts[0], false);
+assert.equal('last_import_at' in store.data.platform_accounts[0], false);
+assert.equal(store.data.platform_accounts[0].merchant_id, 'br1');
 
 // Idempotent: second run removes nothing.
 const again = cleanupOldLinks(store);

@@ -7,9 +7,8 @@ import { Store } from './store.js';
 import { encryptSecret, decryptSecret, hashPassword, verifyPassword, randomToken } from './vault.js';
 import { seed, seedCatalog } from './seed.js';
 import { startScheduler } from './scheduler.js';
-import { PLATFORMS, API_PLATFORMS, CONTRACT_STATUSES, getConnector, mapApiOrder } from './connectors/index.js';
+import { PLATFORMS, API_PLATFORMS, CONTRACT_STATUSES, getConnector, normalizeOrder } from './connectors/index.js';
 import { generateWeeklyReport, previousWeekRange } from './report.js';
-import { parseReportFile, mergeImportedOrders, SAMPLE_CSV } from './import-orders.js';
 import { pushOrderToPos, posConfig, POS_STATUSES } from './pos.js';
 
 const DATA_DIR = process.env.DATA_DIR || new URL('../data', import.meta.url).pathname;
@@ -21,13 +20,6 @@ const store = new Store(DATA_DIR);
 await store.init();
 console.log('[tahakkum] store loaded');
 await seed(store, { quiet: true });
-// One-time rename requested by the owner (2026-12-14): the Toyou test brand
-// is the Italian Oven restaurant. Exact-name match only; no orders, rates or
-// accounts are touched, and it is a no-op once renamed.
-for (const b of store.find('brands', (x) => x.name_ar === 'اختبار تويو الجديد')) {
-    store.update('brands', b.id, { name_ar: 'مطعم الفرن الإيطالي', name_en: 'Italian Oven Restaurant' });
-    store.insert('audit_log', { actor: 'system', action: 'brand_renamed', brand_id: b.id, to: 'مطعم الفرن الإيطالي' });
-}
 // Clients & licensing migration (2026-12-14): every merchant login is a
 // tenant with one license. Existing merchants are grandfathered as active
 // with no expiry so nobody loses access.
@@ -515,61 +507,67 @@ const server = http.createServer(async (req, res) => {
         if (url.pathname === '/health') return send(res, 200, { ok: true, at: new Date().toISOString() });
 
 
-        // Jahez integration webhook (official push path, prepped 2026-12-07,
-        // UNTESTED until Jahez registers it): their integration team POSTs
-        // order-create / order-update events to a URL + inbound key you give
-        // them by email (integration@jahez.net, subject "Integration Request").
-        // Auth is a shared key in env JZ_WEBHOOK_KEY, sent as the x-api-key
-        // header (x-app-key accepted too). No session cookie involved, so this
-        // route sits before the auth gate on purpose.
-        if (url.pathname === '/api/webhooks/jahez' && req.method === 'POST') {
-            const expected = process.env.JZ_WEBHOOK_KEY || '';
+        // Official partner webhooks: POST /api/webhooks/<platform>.
+        // Auth: x-api-key (or x-app-key) must match <ENV>_WEBHOOK_KEY, or the
+        // webhook_secret saved with that app's API config. No session cookie,
+        // so this route sits before the auth gate on purpose.
+        const webhookMatch = url.pathname.match(/^\/api\/webhooks\/([a-z]+)$/);
+        if (webhookMatch && req.method === 'POST' && webhookMatch[1] !== 'pos') {
+            const platform = webhookMatch[1];
+            if (!PLATFORMS.includes(platform)) return send(res, 404, { error: 'unknown_platform' });
+            if (API_PLATFORMS[platform].disabled) return send(res, 403, { error: 'sync_paused' });
+            let payload;
+            try { payload = await readBody(req); } catch { return send(res, 400, { error: 'bad_json' }); }
+            const rawOrder = payload && (payload.order || payload.data || payload);
+            const mapped = normalizeOrder(platform, rawOrder);
+            if (!mapped) return send(res, 400, { error: 'unrecognized_order_payload' });
+            const accounts = store.find('platform_accounts', (x) => x.platform === platform);
+            const branchId = String(rawOrder.branch_id ?? rawOrder.branchId ?? rawOrder.branch ?? rawOrder.merchant_id ?? rawOrder.merchantId ?? '');
+            let acc = null;
+            if (branchId) acc = accounts.find((x) => String(x.merchant_id || '') === branchId) || null;
+            if (!acc) {
+                const brandIds = [...new Set(accounts.map((x) => x.brand_id))];
+                if (brandIds.length === 1) acc = accounts.find((x) => x.brand_id === brandIds[0]);
+            }
+            if (!acc) return send(res, 409, { error: 'ambiguous_brand', hint: 'set Merchant / Branch ID on the platform account' });
+            let expected = process.env[`${API_PLATFORMS[platform].env}_WEBHOOK_KEY`] || '';
+            if (!expected && acc.vault_ref) {
+                try { expected = JSON.parse(decryptSecret(acc.vault_ref)).webhook_secret || ''; } catch {}
+            }
             if (!expected) return send(res, 503, { error: 'webhook_not_configured' });
             const got = String(req.headers['x-api-key'] || req.headers['x-app-key'] || '');
             const a = Buffer.from(got), b = Buffer.from(expected);
             if (!got || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
                 return send(res, 401, { error: 'invalid_api_key' });
             }
-            let payload;
-            try { payload = await readBody(req); } catch { return send(res, 400, { error: 'bad_json' }); }
-            const rawOrder = payload && (payload.order || payload.data || payload);
-            const mapped = mapApiOrder(rawOrder);
-            if (!mapped) return send(res, 400, { error: 'unrecognized_order_payload' });
-            // Brand resolution: Jahez tags every order with its branch id. If
-            // exactly one brand has a Jahez account, use it; otherwise match
-            // the account whose webhook_branch_id equals the payload branch id.
-            const jzAccounts = store.find('platform_accounts', (x) => x.platform === 'jahez');
-            const branchId = String(rawOrder.branch_id ?? rawOrder.branchId ?? rawOrder.branch ?? '');
-            let acc = null;
-            if (branchId) acc = jzAccounts.find((x) => String(x.webhook_branch_id || '') === branchId) || null;
-            if (!acc) {
-                const brandIds = [...new Set(jzAccounts.map((x) => x.brand_id))];
-                if (brandIds.length === 1) acc = jzAccounts.find((x) => x.brand_id === brandIds[0]);
-            }
-            if (!acc) return send(res, 409, { error: 'ambiguous_brand', hint: 'set webhook_branch_id on the Jahez platform account' });
             if (brandTenantBlocked(acc.brand_id)) return send(res, 403, { error: 'license_inactive' });
-            // Real data wins: once Jahez pushes a real order, drop the demo
-            // orders for this brand+platform so the dashboard stops mixing.
-            store.remove('orders', (o) => o.brand_id === acc.brand_id && o.platform === 'jahez' && o.demo);
-            const existing = store.one('orders', (o) => o.brand_id === acc.brand_id && o.platform === 'jahez' && o.platform_order_id === mapped.platform_order_id);
+            store.remove('orders', (o) => o.brand_id === acc.brand_id && o.platform === platform && o.demo);
+            const existing = store.one('orders', (o) => o.brand_id === acc.brand_id && o.platform === platform && o.platform_order_id === mapped.platform_order_id);
+            let order;
             if (existing) {
-                store.update('orders', existing.id, { status: mapped.status, gross: mapped.gross || existing.gross, net: mapped.net || existing.net, demo: false });
+                store.update('orders', existing.id, { status: mapped.status, gross: mapped.gross || existing.gross, net: mapped.net ?? existing.net, demo: false, source: 'api_webhook' });
+                order = store.one('orders', (o) => o.id === existing.id);
             } else {
-                store.insert('orders', {
-                    brand_id: acc.brand_id, platform: 'jahez',
+                order = store.insert('orders', {
+                    brand_id: acc.brand_id, platform,
                     platform_order_id: mapped.platform_order_id,
                     status: mapped.status || 'new', gross: mapped.gross || 0,
-                    commission_rate: 0, net: mapped.net ?? (mapped.gross || 0),
-                    placed_at: mapped.placed_at || new Date().toISOString(), demo: false,
+                    commission_rate: mapped.commission_rate, net: mapped.net ?? null,
+                    branch_name: mapped.branch_name,
+                    placed_at: mapped.placed_at || new Date().toISOString(), demo: false, source: 'api_webhook',
                 });
             }
+            const brand = store.one('brands', (x) => x.id === acc.brand_id);
+            if (brand) await pushOrderToPos(store, brand, order).catch(() => {});
             store.insert('sync_jobs', {
-                brand_id: acc.brand_id, platform: 'jahez', type: existing ? 'webhook_update' : 'webhook_create',
-                orders: 1, at: new Date().toISOString(),
-                raw: JSON.stringify(payload).slice(0, 2000),
+                brand_id: acc.brand_id, platform, platform_account_id: acc.id,
+                kind: 'orders', type: existing ? 'webhook_update' : 'webhook_create',
+                status: 'done', rows_pulled: 1, orders: 1,
+                started_at: new Date().toISOString(), finished_at: new Date().toISOString(),
             });
+            store.update('platform_accounts', acc.id, { last_sync_at: new Date().toISOString(), last_success_at: new Date().toISOString(), last_error: null, last_rows: 1, status: 'active' });
             await store.flush();
-            return send(res, 200, { ok: true, order: mapped.platform_order_id, action: existing ? 'updated' : 'created' });
+            return send(res, 200, { ok: true, platform, order: mapped.platform_order_id, action: existing ? 'updated' : 'created' });
         }
 
         // POS status callback: cashier reports accepted/preparing/ready/etc.
@@ -784,7 +782,7 @@ const server = http.createServer(async (req, res) => {
                 menu_items: count('menu_items'), offers: count('offers'), payouts: count('payouts'), ratings: count('ratings'),
                 sync_jobs: count('sync_jobs'), reports: count('reports'),
             };
-            for (const col of ['platform_accounts', 'orders', 'order_items', 'menu_items', 'offers', 'payouts', 'ratings', 'sync_jobs', 'reports', 'pull_requests']) {
+            for (const col of ['platform_accounts', 'orders', 'order_items', 'menu_items', 'offers', 'payouts', 'ratings', 'sync_jobs', 'reports']) {
                 store.remove(col, (x) => brandIds.has(x.brand_id));
             }
             store.remove('brands', (b) => brandIds.has(b.id));
@@ -896,52 +894,6 @@ const server = http.createServer(async (req, res) => {
             return res.end(pdf);
         }
 
-        // Smart report-file import (2026-12-19): works for every app even
-        // when its API pull is blocked. The merchant downloads the orders
-        // report (CSV/Excel) from the app's portal and uploads it; rows are
-        // parsed and merged with dedup into the same orders collection the
-        // dashboard/invoices read. Raw file body, ?platform=&filename=.
-        const importMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/import-orders$/);
-        if (importMatch && req.method === 'GET') {
-            if (!canAccess(importMatch[1])) return send(res, 403, { error: 'forbidden' });
-            return send(res, 200, '\uFEFF' + SAMPLE_CSV, {
-                'content-type': 'text/csv; charset=utf-8',
-                'content-disposition': 'attachment; filename="tahakkum-orders-sample.csv"',
-            });
-        }
-        if (importMatch && req.method === 'POST') {
-            if (!canAccess(importMatch[1])) return send(res, 403, { error: 'forbidden' });
-            const platform = url.searchParams.get('platform');
-            if (!PLATFORMS.includes(platform)) return send(res, 400, { error: 'bad_platform', platforms: PLATFORMS });
-            const chunks = [];
-            let size = 0;
-            for await (const chunk of req) {
-                size += chunk.length;
-                if (size > 8 * 1024 * 1024) return send(res, 413, { error: 'file_too_large', message_ar: 'الملف أكبر من 8 ميجا. قسّم التقرير على فترات أصغر.' });
-                chunks.push(chunk);
-            }
-            const buf = Buffer.concat(chunks);
-            if (!buf.length) return send(res, 400, { error: 'empty_file', message_ar: 'الملف فارغ.' });
-            let parsed;
-            try {
-                parsed = parseReportFile(buf, url.searchParams.get('filename') || '');
-            } catch {
-                return send(res, 400, { error: 'unreadable_file', message_ar: 'تعذّرت قراءة الملف. جرّب تصدير التقرير بصيغة CSV أو Excel ‏(xlsx) من بوابة التطبيق.' });
-            }
-            if (!parsed.ok) {
-                const msgs = {
-                    headers_not_recognized: 'لم نتعرف على أعمدة التقرير. تأكد أن الملف تقرير طلبات فيه رقم الطلب والتاريخ وإجمالي الطلب، أو نزّل الملف التجريبي وقارن الأعمدة.',
-                    no_order_rows: 'الملف مقروء لكن لا توجد فيه صفوف طلبات صالحة.',
-                    xls_binary_unsupported: 'صيغة xls القديمة غير مدعومة. صدّر التقرير بصيغة CSV أو xlsx من بوابة التطبيق.',
-                };
-                return send(res, 400, { error: parsed.reason, message_ar: msgs[parsed.reason] || 'تعذّر استيراد الملف.' });
-            }
-            const result = mergeImportedOrders(store, importMatch[1], platform, parsed.orders, user.email);
-            store.insert('audit_log', { actor: user.email, action: 'file_import', platform, brand_id: importMatch[1], ...result, skipped: parsed.skipped });
-            await store.flush();
-            return send(res, 200, { ok: true, platform, ...result, skipped: parsed.skipped, columns: parsed.columns });
-        }
-
         const commMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/commission$/);
         if (commMatch && req.method === 'PATCH') {
             if (!canAccess(commMatch[1])) return send(res, 403, { error: 'forbidden' });
@@ -968,7 +920,7 @@ const server = http.createServer(async (req, res) => {
             const item = store.insert('menu_items', {
                 brand_id: menuAddMatch[1], platform,
                 name_ar: String(name_ar), price: Number(price) || 0,
-                available: true, demo: true,
+                available: true, demo: false, source: 'tahakkum',
             });
             await store.flush();
             return send(res, 200, { item });
@@ -990,7 +942,7 @@ const server = http.createServer(async (req, res) => {
         if (offersMatch && req.method === 'POST') {
             const { title_ar, discount_pct } = await readBody(req);
             if (!title_ar) return send(res, 400, { error: 'title_required' });
-            const offer = store.insert('offers', { brand_id: offersMatch[1], title_ar, discount_pct: Number(discount_pct) || 0, active: true, demo: true });
+            const offer = store.insert('offers', { brand_id: offersMatch[1], title_ar, discount_pct: Number(discount_pct) || 0, active: true, demo: false, source: 'tahakkum' });
             await store.flush();
             return send(res, 200, { offer });
         }
@@ -1054,13 +1006,12 @@ const server = http.createServer(async (req, res) => {
         const accMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/platform-accounts$/);
         if (accMatch && !canAccess(accMatch[1])) return send(res, 403, { error: 'forbidden' });
         const safeAccount = (a) => {
-            const { vault_ref, username, ...safe } = a;
-            const mask = (v) => { const x = String(v || ''); return x.length > 4 ? x.slice(0,2) + '•••' + x.slice(-2) : (x ? '•••' : ''); };
-            return { ...safe, username: mask(a.merchant_id || username), merchant_id: a.merchant_id || '',
+            const { vault_ref, username, last_import_at, webhook_branch_id, ...safe } = a;
+            return { ...safe, merchant_id: a.merchant_id || '',
                 contract_status: CONTRACT_STATUSES.includes(a.contract_status) ? a.contract_status : 'not_started',
                 api_mode: a.api_config?.mode || a.api_mode || 'live',
                 api_config: { base_url: a.api_config?.base_url || '', orders_path: a.api_config?.orders_path || '', mode: a.api_config?.mode || a.api_mode || 'live' },
-                pending_pull: false, connector_supported: true,
+                connector_supported: true,
                 api: API_PLATFORMS[a.platform] ? { auth: API_PLATFORMS[a.platform].auth, onboarding: API_PLATFORMS[a.platform].onboarding, disabled: !!API_PLATFORMS[a.platform].disabled } : null };
         };
         if (accMatch && req.method === 'GET') {
@@ -1076,10 +1027,10 @@ const server = http.createServer(async (req, res) => {
             await store.flush();
             return send(res, 200, { ok: true });
         }
-        const pullReqMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/platform-accounts\/([^/]+)\/(?:pull-request|sync)$/);
-        if (pullReqMatch && req.method === 'POST') {
-            if (!canAccess(pullReqMatch[1])) return send(res, 403, { error: 'forbidden' });
-            const acc = store.one('platform_accounts', (a) => a.id === pullReqMatch[2] && a.brand_id === pullReqMatch[1]);
+        const syncMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/platform-accounts\/([^/]+)\/sync$/);
+        if (syncMatch && req.method === 'POST') {
+            if (!canAccess(syncMatch[1])) return send(res, 403, { error: 'forbidden' });
+            const acc = store.one('platform_accounts', (a) => a.id === syncMatch[2] && a.brand_id === syncMatch[1]);
             if (!acc) return send(res, 404, { error: 'not_found' });
             const result = await scheduler.syncAccount(acc, { manual: true });
             const fresh = store.one('platform_accounts', (a) => a.id === acc.id);
@@ -1089,22 +1040,30 @@ const server = http.createServer(async (req, res) => {
             const body = await readBody(req);
             const platform = body.platform;
             if (!PLATFORMS.includes(platform)) return send(res, 400, { error: 'bad_platform', platforms: PLATFORMS });
-            // API credentials only. Legacy username/password field names are
-            // accepted as merchant_id/api_secret aliases during migration, but
-            // are never used for portal login (that code no longer exists).
-            const merchant_id = String(body.merchant_id || body.username || '').trim();
+            // API credentials only: no portal username/password aliases.
+            const merchant_id = String(body.merchant_id || '').trim();
             const api_key = String(body.api_key || body.client_id || '').trim();
-            const api_secret = String(body.api_secret || body.client_secret || body.password || '').trim();
-            const contract_status = CONTRACT_STATUSES.includes(body.contract_status) ? body.contract_status : 'not_started';
+            const api_secret = String(body.api_secret || body.client_secret || '').trim();
+            const webhook_secret = String(body.webhook_secret || '').trim();
+            let contract_status = CONTRACT_STATUSES.includes(body.contract_status) ? body.contract_status : 'not_started';
             const mode = body.mode === 'mock' ? 'mock' : 'live';
             const api_config = { mode, merchant_id,
                 base_url: String(body.base_url || '').trim().replace(/\/$/, ''),
                 orders_path: String(body.orders_path || '').trim() };
             if (api_config.base_url && !/^https:\/\//i.test(api_config.base_url)) return send(res, 400, { error: 'api_base_must_be_https' });
             let acc = store.one('platform_accounts', (a) => a.brand_id === accMatch[1] && a.platform === platform);
-            const fields = { merchant_id, username: merchant_id, contract_status, api_mode: mode, api_config,
+            // Entering complete live API keys is itself the keys-received
+            // milestone: promote automatically so the immediate sync below
+            // and the 10-minute polling both run without a second step.
+            const def = API_PLATFORMS[platform];
+            const hasKeys = (api_key && api_secret) || !!(acc && acc.vault_ref);
+            const complete = hasKeys && (api_config.base_url || def.default_base_url) && (api_config.orders_path || def.default_orders_path);
+            if (mode === 'live' && !def.disabled && complete && ['not_started','in_negotiation','contracted'].includes(contract_status)) {
+                contract_status = 'keys_received';
+            }
+            const fields = { merchant_id, contract_status, api_mode: mode, api_config,
                 status: 'pending', consecutive_failures: 0, last_error: null,
-                ...(api_key || api_secret ? { vault_ref: encryptSecret(JSON.stringify({ api_key, api_secret, client_id: api_key, client_secret: api_secret })) } : {}) };
+                ...(api_key || api_secret || webhook_secret ? { vault_ref: encryptSecret(JSON.stringify({ api_key, api_secret, client_id: api_key, client_secret: api_secret, webhook_secret })) } : {}) };
             if (acc) { store.update('platform_accounts', acc.id, fields); acc = store.one('platform_accounts', (a) => a.id === acc.id); }
             else acc = store.insert('platform_accounts', { brand_id: accMatch[1], platform, vault_ref: fields.vault_ref || '', ...fields });
             store.insert('audit_log', { actor: user.email, action: 'api_config_stored', platform, account_id: acc.id, contract_status });

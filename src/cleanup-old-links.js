@@ -35,21 +35,30 @@ export function cleanupOldLinks(store) {
   const oldAccountIds = new Set(oldAccounts.map((a) => a.id));
 
   const removedOrders = store.find('orders',
-    (o) => o.demo === true || o.platform === 'toyou' || demoBrandIds.has(o.brand_id));
+    (o) => o.demo === true || o.platform === 'toyou' || o.source === 'file_import' || demoBrandIds.has(o.brand_id));
   const removedOrderIds = new Set(removedOrders.map((o) => o.id));
 
   drop('platform_accounts', (a) => oldAccountIds.has(a.id));
   drop('sync_jobs', (j) => oldAccountIds.has(j.platform_account_id)
-    || j.platform === 'toyou' || demoBrandIds.has(j.brand_id));
-  drop('pull_requests', () => true);
+    || j.platform === 'toyou' || j.type === 'file_import' || demoBrandIds.has(j.brand_id));
+  if (store.data.pull_requests) drop('pull_requests', () => true);
   drop('order_items', (it) => removedOrderIds.has(it.order_id));
   drop('orders', (o) => removedOrderIds.has(o.id));
-  drop('menu_items', (m) => m.demo === true || demoBrandIds.has(m.brand_id));
-  drop('offers', (o) => o.demo === true || demoBrandIds.has(o.brand_id));
+  drop('menu_items', (m) => demoBrandIds.has(m.brand_id));
+  drop('offers', (o) => demoBrandIds.has(o.brand_id));
   for (const col of ['payouts', 'ratings', 'reports']) {
     drop(col, (x) => demoBrandIds.has(x.brand_id));
   }
   drop('brands', (b) => demoBrandIds.has(b.id));
+
+  // Strip legacy account fields from kept API accounts.
+  for (const a of store.find('platform_accounts', (x) => 'username' in x || 'last_import_at' in x || 'webhook_branch_id' in x)) {
+    const patch = {};
+    if ('webhook_branch_id' in a && !a.merchant_id) patch.merchant_id = a.webhook_branch_id;
+    delete a.username; delete a.last_import_at; delete a.webhook_branch_id;
+    store.update('platform_accounts', a.id, patch);
+    counts.legacy_account_fields_cleaned = (counts.legacy_account_fields_cleaned || 0) + 1;
+  }
 
   // Strip any stored ToYou commission rate so no old ToYou state renders.
   for (const b of store.find('brands', (x) => x.commission_rates && 'toyou' in x.commission_rates)) {
