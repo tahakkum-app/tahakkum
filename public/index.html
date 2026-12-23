@@ -204,7 +204,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
   </div>
 
   <div id="appView" class="hidden">
-    <div class="mast"><b>تَحكُّم</b><span class="brand" id="mastBrand"></span><span class="spacer"></span><button class="langbtn" id="langBtn" type="button">English</button><button class="ghost" id="renameBtn" style="color:#f2b33d;border-color:#f2b33d66">تعديل اسم البراند</button><button class="ghost hidden" id="passwordBtn" style="color:#f2b33d;border-color:#f2b33d66">تغيير كلمة المرور</button><button class="ghost" id="logoutBtn" style="color:#f2b33d;border-color:#f2b33d66">خروج</button></div>
+    <div class="mast"><b>تَحكُّم</b><span class="brand" id="mastBrand"></span><span class="spacer"></span><button class="langbtn" id="langBtn" type="button">English</button><button class="ghost merchantOnly" id="renameBtn" style="color:#f2b33d;border-color:#f2b33d66">تعديل اسم البراند</button><button class="ghost hidden" id="passwordBtn" style="color:#f2b33d;border-color:#f2b33d66">تغيير كلمة المرور</button><button class="ghost" id="logoutBtn" style="color:#f2b33d;border-color:#f2b33d66">خروج</button></div>
     <dialog id="passwordDialog" dir="rtl" style="width:min(420px,90vw);border:0;border-radius:14px;padding:22px;color:#241b12">
       <form id="passwordForm">
         <h2 style="margin-top:0">تغيير كلمة المرور</h2>
@@ -222,10 +222,19 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
         </div>
       </form>
     </dialog>
-    <div class="chiprow" id="brandChips"></div>
-    <nav class="topnav no-print"><a class="brandNav" href="#overviewSection">نظرة عامة</a><a class="brandNav" href="#analyticsSection">التحليلات</a><a class="brandNav" href="#opsSection">مركز التشغيل</a><a class="brandNav" href="#appsSection">التطبيقات</a><a class="brandNav" href="#invoicesSection">الفواتير</a><a class="brandNav" href="#reportsSection">التقارير</a><a class="brandNav" href="#menuSection">المنيو والمنتجات</a><a href="#adminSection" id="adminNav" class="hidden">العملاء والتراخيص</a><a href="#licenseSection" id="licenseNav" class="hidden">ترخيصي</a></nav>
-    <section id="licenseSection" class="hidden"><h2>ترخيصي وشروط الاستخدام</h2><div class="card" id="licenseCard"></div></section>
-    <section id="adminSection" class="hidden"><h2>العملاء والتراخيص</h2>
+    <div class="merchantOnly" id="brandBar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px">
+      <span aria-hidden="true" style="display:inline-flex;width:34px;height:34px;border-radius:10px;background:#0f766e;color:#fff;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10v10h16V10"/><path d="M3 6l1.5-3h15L21 6c0 2-1.5 3.5-3.5 3.5S14 8 14 6c0 2-1.5 3.5-3.5 3.5S7 8 7 6c0 2-1.5 3.5-3.5 3.5S3 8 3 6z"/><path d="M9 20v-6h6v6"/></svg></span>
+      <label for="brandSelect" style="font-weight:900">البراند الحالي</label>
+      <select id="brandSelect" style="min-width:180px;font-weight:800"></select>
+      <input id="newBrandName" placeholder="اسم براند جديد" style="min-width:160px">
+      <button class="small" id="addBrandBtn" type="button">+ إضافة براند</button>
+      <button class="small ghost" id="compareBtn" type="button">مقارنة البراندات</button>
+      <span class="mut" id="brandBarMsg"></span>
+    </div>
+    <div class="chiprow merchantOnly" id="brandChips"></div>
+    <nav class="topnav no-print"><a class="brandNav merchantOnly" href="#overviewSection">نظرة عامة</a><a class="brandNav merchantOnly" href="#analyticsSection">التحليلات</a><a class="brandNav merchantOnly" href="#opsSection">مركز التشغيل</a><a class="brandNav merchantOnly" href="#appsSection">التطبيقات</a><a class="brandNav merchantOnly" href="#invoicesSection">الفواتير</a><a class="brandNav merchantOnly" href="#reportsSection">التقارير</a><a class="brandNav merchantOnly" href="#menuSection">المنيو والمنتجات</a><a href="#adminSection" id="adminNav" class="ownerOnly hidden">العملاء والتراخيص</a><a href="#licenseSection" id="licenseNav" class="merchantOnly hidden">ترخيصي</a></nav>
+    <section id="licenseSection" class="merchantOnly hidden"><h2>ترخيصي وشروط الاستخدام</h2><div class="card" id="licenseCard"></div></section>
+    <section id="adminSection" class="ownerOnly hidden"><h2>العملاء والتراخيص</h2>
     <div class="card">
       <div class="subh">المطاعم التي اشترت التطبيق</div>
       <div class="mut">كل مطعم اشترى نسخة مرخصة يظهر هنا باسمه وبرانداته وحالة ترخيصه وتاريخ انتهائه.</div>
@@ -241,7 +250,6 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
         <div><label>بريد الدخول</label><input id="clEmail" autocomplete="off"></div>
         <div><label>كلمة مرور أولية (اختياري — 8 على الأقل)</label><input id="clPassword" autocomplete="new-password" placeholder="8 أحرف أو أرقام على الأقل، أو اتركها فاضية للتوليد"></div>
         <div><label>مدة الترخيص</label><select id="clDays"><option value="30">شهر</option><option value="90">3 شهور</option><option value="180">6 شهور</option><option value="365" selected>سنة</option><option value="730">سنتين</option></select></div>
-        <div><label>عدد البراندات/الفروع المسموح</label><input id="clMaxBrands" type="number" min="1" max="100" value="1"></div>
         <div class="wide"><label>ملاحظات</label><textarea id="clNotes" rows="2"></textarea></div>
       </div>
       <div style="margin-top:12px"><button id="clCreate">إنشاء العميل والترخيص</button></div>
@@ -249,28 +257,37 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
       <div class="hidden" id="clErr" role="alert" style="margin-top:12px;border:2px solid #c62828;border-radius:10px;padding:14px;background:#fff5f5;color:#b71c1c;font-weight:900;font-size:18px;line-height:1.8"></div>
     </div>
     </section>
-    <div class="demonote hidden" id="demoNote"></div>
-    <div id="alerts"></div><div id="inventoryAlerts"></div><div id="orderAlerts"></div>
-    <section id="overviewSection"><div class="band">
+    <div class="demonote merchantOnly hidden" id="demoNote"></div>
+    <div class="merchantOnly" id="alerts"></div><div class="merchantOnly" id="inventoryAlerts"></div><div class="merchantOnly" id="orderAlerts"></div>
+    <section id="overviewSection" class="merchantOnly"><div class="band">
       <div><b id="stOrders">-</b>الطلبات المكتملة اليوم</div>
       <div><b id="stGross">-</b>مبيعات اليوم قبل النسبة (ر.س)</div>
       <div><b id="stNet">-</b>صافي اليوم بعد النسبة (ر.س)</div>
     </div>
     <div class="mut" id="netNote" style="margin:-6px 0 14px"></div>
-    </section><section id="analyticsSection"><h2>التقارير والتحليلات: كل التطبيقات</h2>
+    </section><section id="compareSection" class="merchantOnly hidden"><h2>مقارنة البراندات</h2>
+    <div class="card">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+        <label for="compareDays" style="font-weight:800">الفترة</label>
+        <select id="compareDays"><option value="7" selected>آخر 7 أيام</option><option value="30">آخر 30 يوم</option><option value="90">آخر 90 يوم</option></select>
+        <span class="mut" id="compareSummary"></span>
+      </div>
+      <div id="compareBody"><div class="mut">...جاري التحميل</div></div>
+    </div>
+    </section><section id="analyticsSection" class="merchantOnly"><h2>التقارير والتحليلات: كل التطبيقات</h2>
     <div class="card" id="anCard">
       <div class="chiprow" id="anTabs"></div>
       <div class="chiprow" id="anDays"></div>
       <div id="anBody"><div class="mut">...جاري التحميل</div></div>
     </div>
-    </section><section id="opsSection"><h2>مركز التشغيل الشامل</h2>
+    </section><section id="opsSection" class="merchantOnly"><h2>مركز التشغيل الشامل</h2>
 <div class="card"><div class="mut">أفضل ما في بوابات الشركاء، مجمّعًا لكل التطبيقات: حالة الطلبات، متوسط السلة، الإلغاءات، التقييمات، توفر المنيو، ساعات العمل، الحملات، ومطابقة التحويلات. ما لا يصل بالـAPI يظهر «بانتظار التعاقد» ولا نخترع أرقامًا.</div><div class="api-form"><div><label>قبول الطلبات</label><div class="mut" id="opsAutoFixed">تلقائي دائمًا — كل طلب يُقبل فور وصوله</div></div>
 <div><label>حالة الفرع</label><select id="opsOpen"><option value="1">مفتوح</option><option value="0">مغلق مؤقتًا</option></select></div>
 <div><label>مزامنة المنيو المركزية</label><select id="opsMenu"><option value="1">مفعّلة</option><option value="0">موقوفة</option></select></div>
 <div class="wide"><label>إيقاف صنف نافد 86 — اختر الصنف</label><select id="ops86Item"><option value="">لسه مفيش أصناف في المنيو</option></select>
 <div style="margin-top:8px"><button class="small off" id="ops86Stop">إيقاف الصنف في كل التطبيقات</button> <button class="small onb" id="ops86Resume">تشغيل الصنف في كل التطبيقات</button> <span class="mut" id="ops86Msg"></span></div></div>
 <div class="wide"><button class="small" id="opsSave">حفظ إعدادات التشغيل</button> <span class="mut" id="opsMsg"></span></div></div><div id="opsBody" style="margin-top:14px"></div></div>
-</section><section id="posSection"><h2>ربط الكاشير POS</h2>
+</section><section id="posSection" class="merchantOnly"><h2>ربط الكاشير POS</h2>
 <div class="card"><div class="mut">تحكم يستقبل طلبات التطبيقات ويدفعها للكاشير، وحالة الطلب ترجع من الكاشير لتحكم. التفعيل الرسمي بعد تعاقد/وثائق شركة الكاشير، أو جرّب Mock الآن.</div>
 <div class="api-form">
 <div><label>التفعيل</label><select id="posEnabled"><option value="0">موقوف</option><option value="1">مفعّل</option></select></div>
@@ -280,9 +297,9 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
 <div><label>Orders Path</label><input id="posOrdersPath" dir="ltr" value="/orders"></div>
 <div><label>Status Path</label><input id="posStatusPath" dir="ltr" value="/orders/{id}/status"></div>
 <div class="wide"><button class="small" id="posSave">حفظ ربط الكاشير</button> <span class="mut" id="posMsg"></span></div>
-</div></div></section><section id="appsSection"><h2>تطبيقات التوصيل — ربط API</h2><div class="demonote">كل تطبيق له تعاقد ومفاتيح API خاصة به. لا نستخدم اسم مستخدم وكلمة مرور البوابة. اختر حالة التعاقد، واحفظ المفاتيح مشفرة بعد استلامها.</div>
+</div></div></section><section id="appsSection" class="merchantOnly"><h2>تطبيقات التوصيل — ربط API</h2><div class="demonote">كل تطبيق له تعاقد ومفاتيح API خاصة به. لا نستخدم اسم مستخدم وكلمة مرور البوابة. اختر حالة التعاقد، واحفظ المفاتيح مشفرة بعد استلامها.</div>
     <div id="appSections"></div>
-    </section><section id="invoicesSection"><h2>الفواتير</h2>
+    </section><section id="invoicesSection" class="merchantOnly"><h2>الفواتير</h2>
     <div class="card">
       <div class="mut no-print">اختر الفترة ثم اطبع فاتورة كل تطبيق لوحده أو الفاتورة المجمعة لكل التطبيقات. زر الطباعة يفتح طباعة المتصفح، ومنها تقدر تحفظ PDF.</div>
       <div class="invcontrols no-print">
@@ -300,12 +317,12 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
     <div class="card"><div class="tblwrap"><table><thead><tr><th>التطبيق</th><th>الطلبات المكتملة</th><th>قبل النسبة (ر.س)</th><th>نسبة التطبيق %</th><th>بعد النسبة (ر.س)</th></tr></thead><tbody id="perApp"></tbody><tfoot id="perAppFoot"></tfoot></table></div></div>
     <h2>رسم المبيعات حسب التطبيق</h2>
     <div class="card" id="salesChart"></div>
-    </section><section id="reportsSection"><h2>التقارير الأسبوعية (PDF)</h2>
+    </section><section id="reportsSection" class="merchantOnly"><h2>التقارير الأسبوعية (PDF)</h2>
     <div class="card">
       <div id="reportList"></div>
       <div style="margin-top:10px"><button class="small" id="reportGen">أنشئ تقرير الأسبوع الماضي الآن</button></div>
     </div>
-    </section><section id="menuSection"><h2>المنيو والمنتجات — دخّل هنا ويسمع في كل التطبيقات</h2>
+    </section><section id="menuSection" class="merchantOnly"><h2>المنيو والمنتجات — دخّل هنا ويسمع في كل التطبيقات</h2>
     <div class="card">
       <div class="mut">دخّل <b>كل المنتجات</b> هنا صف ورا صف، وبعدين اضغط <b>«إرسال الكل لكل التطبيقات»</b> مرة واحدة ويوصل على طول لكل التطبيقات المتعاقدة. أو احفظها مسودة وابعثها بعدين بنفس الزر. التطبيق اللي لسه ما اتعاقدش هيظهر «بانتظار التعاقد» والمنتجات محفوظة لحد ما يتربط.</div>
       <div id="bulkRows"></div>
@@ -354,7 +371,7 @@ const ORDER_STATUS_AR = { completed:'مكتمل', cancelled:'ملغي', canceled
 const orderStatusAr = (st) => ORDER_STATUS_AR[String(st || '').toLowerCase()] || st || '-';
 const shortId = (id) => { const v = String(id || ''); return v.length > 14 ? '…' + v.slice(-10) : v; };
 const STATUS_AR = { active:'نشط', pending:'قيد الربط', needs_setup:'يحتاج إعداد', broken:'متوقف', invalid_credentials:'مفاتيح API غير صحيحة' };
-let brands = [], currentBrand = null, meRole = 'merchant';
+let brands = [], currentBrand = null, meRole = 'merchant', brandSelectSeq = 0;
 
 async function api(path, opts = {}) {
     const r = await fetch(path, { headers: { 'content-type': 'application/json' }, ...opts });
@@ -490,21 +507,19 @@ passwordForm.onsubmit = async (event) => {
     }
 };
 
-async function boot() {
+async function boot(preferredBrandId) {
     const me = await api('/api/me');
     meRole = me.role;
     $('passwordBtn').classList.remove('hidden');
-    $('adminNav').classList.toggle('hidden', meRole !== 'owner');
-    $('adminSection').classList.toggle('hidden', meRole !== 'owner');
-    $('licenseNav').classList.toggle('hidden', meRole !== 'merchant');
-    $('licenseSection').classList.toggle('hidden', meRole !== 'merchant');
-    if (meRole === 'merchant') renderMyLicense(me);
+    // Role separation: the owner sees ONLY clients/licences admin; a
+    // client sees ONLY their merchant operations. Every merchant section
+    // (overview, analytics, operations center, POS, apps, invoices,
+    // reports, menu, alerts, brand chips/nav) is .merchantOnly and every
+    // owner section is .ownerOnly, so no section can leak across roles.
     const ownerAdminOnly = meRole === 'owner';
-    document.querySelectorAll('.brandNav').forEach((el) => el.classList.toggle('hidden', ownerAdminOnly));
-    for (const id of ['brandChips', 'overviewSection', 'analyticsSection', 'appsSection', 'invoicesSection', 'reportsSection', 'menuSection', 'demoNote', 'alerts']) {
-        $(id).classList.toggle('hidden', ownerAdminOnly);
-    }
-    $('renameBtn').classList.toggle('hidden', ownerAdminOnly);
+    document.querySelectorAll('.merchantOnly').forEach((el) => el.classList.toggle('hidden', meRole !== 'merchant'));
+    document.querySelectorAll('.ownerOnly').forEach((el) => el.classList.toggle('hidden', !ownerAdminOnly));
+    if (meRole === 'merchant') renderMyLicense(me);
     if (ownerAdminOnly) {
         brands = []; currentBrand = null;
         $('mastBrand').textContent = 'إدارة العملاء والتراخيص';
@@ -515,6 +530,15 @@ async function boot() {
     }
     const data = await api('/api/brands');
     brands = data.brands;
+    const sel = $('brandSelect');
+    if (sel) {
+        sel.innerHTML = '';
+        for (const b of brands) {
+            const o = document.createElement('option');
+            o.value = b.id; o.textContent = b.name_ar;
+            sel.appendChild(o);
+        }
+    }
     const chips = $('brandChips');
     chips.innerHTML = '';
     for (const b of brands) {
@@ -525,30 +549,68 @@ async function boot() {
         chips.appendChild(c);
     }
     const add = document.createElement('button');
-    add.className = 'chip add'; add.textContent = '+ براند جديد';
+    add.className = 'chip add';
+    add.textContent = `+ براند جديد (${brands.length})`;
+    add.title = 'أضف أي عدد من البراندات في نفس الحساب — بدون حد';
     add.onclick = addBrand;
     chips.appendChild(add);
     showApp();
-    if (brands[0]) selectBrand(brands[0].id);
+    const initial = brands.find((b) => b.id === preferredBrandId)
+        || brands.find((b) => b.id === currentBrand) || brands[0];
+    if (initial) selectBrand(initial.id);
     else { $('mastBrand').textContent = 'أضف أول براند'; }
 }
 
 async function addBrand() {
-    const name = prompt('اسم البراند الجديد (مثال: مطعم بنجاب):');
-    if (!name || !name.trim()) return;
+    if (meRole !== 'merchant') return;
+    const input = $('newBrandName');
+    const name = (input && input.value.trim()) || prompt('اسم البراند الجديد (مثال: مطعم بنجاب):');
+    if (!name || !name.trim()) { if (input) input.focus(); return; }
     const r = await api('/api/brands', { method: 'POST', body: JSON.stringify({ name_ar: name.trim() }) });
-    if (!r.brand) { if (r.error === 'brand_limit_reached') alert(lang === 'en' ? `Your license allows ${r.max_brands} brand(s). Contact us to upgrade.` : `ترخيصك يسمح بـ ${r.max_brands} براند فقط. تواصل معنا للترقية.`); return; }
-    await boot();
-    selectBrand(r.brand.id);
+    if (!r.brand) { alert(lang === 'en' ? 'Could not add the brand. Try again.' : 'تعذر إضافة البراند. حاول مرة أخرى.'); return; }
+    if (input) input.value = '';
+    await boot(r.brand.id);
+    if (!$('compareSection').classList.contains('hidden')) loadCompare();
 }
 
+{ const sel = $('brandSelect'); if (sel) sel.onchange = () => { if (sel.value) selectBrand(sel.value); };
+  const addBtn = $('addBrandBtn'); if (addBtn) addBtn.onclick = addBrand;
+  const nameInput = $('newBrandName'); if (nameInput) nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') addBrand(); });
+  const cmpBtn = $('compareBtn'); if (cmpBtn) cmpBtn.onclick = async () => {
+      const sec = $('compareSection');
+      sec.classList.toggle('hidden');
+      if (!sec.classList.contains('hidden')) { await loadCompare(); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  };
+  const cmpDays = $('compareDays'); if (cmpDays) cmpDays.onchange = loadCompare; }
+async function loadCompare() {
+    if (meRole !== 'merchant') return;
+    const days = $('compareDays') ? $('compareDays').value : 7;
+    const data = await api(`/api/brands-compare?days=${days}`);
+    const rows = data.brands || [];
+    $('compareSummary').textContent = `${data.totals.brands} براند · ${data.totals.orders} طلب · ${fmt(data.totals.gross)} ر.س مبيعات`
+        + (data.best_gross_brand && data.best_gross_brand.gross > 0 ? ` · الأعلى مبيعات: ${data.best_gross_brand.name_ar}` : '');
+    if (!rows.length) { $('compareBody').innerHTML = '<div class="mut">لسه مفيش براندات.</div>'; return; }
+    const appCell = (r) => Object.entries(PLATFORM_AR).map(([p, ar]) => {
+        const v = r.by_platform[p] || {};
+        return `${ar}: ${v.orders || 0} طلب / ${fmt(v.gross || 0)} ر.س`;
+    }).join('<br>');
+    $('compareBody').innerHTML = `<div class="tblwrap"><table><thead><tr><th>البراند</th><th>الطلبات</th><th>المبيعات (ر.س)</th><th>الصافي (ر.س)</th><th>متوسط الطلب</th><th>ملغي</th><th>نسبة الإلغاء</th><th>المنيو</th><th>عروض نشطة</th><th>تطبيقات مربوطة</th><th>حسب التطبيق</th><th></th></tr></thead><tbody>`
+        + rows.map((r) => `<tr${r.id === currentBrand ? ' style="background:#e6f7f4;font-weight:800"' : ''}><td>${escHtml(r.name_ar)}</td><td>${r.totals.orders}</td><td>${fmt(r.totals.gross)}</td><td>${r.totals.net === null ? '-' : fmt(r.totals.net)}</td><td>${fmt(r.totals.avg_order)}</td><td>${r.totals.cancelled}</td><td>${r.totals.cancel_rate}%</td><td>${r.menu_available}/${r.menu_items}</td><td>${r.offers_active}</td><td>${r.apps_connected}</td><td style="font-size:12px;line-height:1.7">${appCell(r)}</td><td><button class="small" data-compare-open="${escHtml(r.id)}">افتح</button></td></tr>`).join('')
+        + `</tbody></table></div>`;
+    $('compareBody').querySelectorAll('[data-compare-open]').forEach((b) => { b.onclick = () => selectBrand(b.dataset.compareOpen); });
+    applyLang();
+}
 async function selectBrand(id) {
+    if (meRole !== 'merchant') return;
+    const seq = ++brandSelectSeq;
     currentBrand = id;
     const b = brands.find((x) => x.id === id);
     if (!b) return;
     $('mastBrand').textContent = b.name_ar;
+    { const sel = $('brandSelect'); if (sel) sel.value = id; }
     for (const x of brands) { const el = $('chip-' + x.id); if (el) el.classList.toggle('on', x.id === id); }
     const d = await api(`/api/brands/${id}/dashboard`);
+    if (seq !== brandSelectSeq || currentBrand !== id) return; // switched away meanwhile
     const dn = $('demoNote');
     if (d.demo) {
         dn.classList.remove('hidden');
@@ -569,6 +631,7 @@ async function selectBrand(id) {
     alertSettingsData = d.alert_settings || {};
     renderOrderAlerts();
     const accounts = (await api(`/api/brands/${id}/platform-accounts`)).accounts;
+    if (seq !== brandSelectSeq || currentBrand !== id) return;
     renderAlerts(accounts);
     renderOps(d, accounts); loadPos(); loadOps(); renderAppSections(d, accounts);
     loadInvoices();
@@ -672,12 +735,15 @@ function renderAnalytics() {
 }
 async function loadAnalytics() {
     if (!currentBrand) return;
+    const brand = currentBrand;
     $('anTabs').innerHTML = AN_TABS.map(([k, ar]) => `<button class="chip ${k === anTab ? 'on' : ''}" data-t="${k}">${ar}</button>`).join('');
     $('anDays').innerHTML = [7, 30, 90].map((n) => `<button class="chip ${n === anDays ? 'on' : ''}" data-d="${n}">${n} يوم</button>`).join('');
     $('anTabs').querySelectorAll('button').forEach((b) => { b.onclick = () => { anTab = b.dataset.t; loadAnalytics(); }; });
     $('anDays').querySelectorAll('button').forEach((b) => { b.onclick = () => { anDays = Number(b.dataset.d); loadAnalytics(); }; });
     const q = `days=${anDays}&platform=${anFilter.platform}&status=${anFilter.status}&q=${encodeURIComponent(anFilter.q || '')}`;
-    anData = await api(`/api/brands/${currentBrand}/analytics?${q}`);
+    const data = await api(`/api/brands/${brand}/analytics?${q}`);
+    if (currentBrand !== brand) return;
+    anData = data;
     renderAnalytics();
     applyLang();
 }
@@ -699,6 +765,7 @@ function miniChart(series) {
 
 async function renderReports(brandId) {
     const { reports } = await api(`/api/brands/${brandId}/reports`);
+    if (currentBrand !== brandId) return;
     const el = $('reportList');
     el.innerHTML = reports.length ? '' : '<div class="mut">لا توجد تقارير بعد. التقرير يتولد آليا كل أسبوع، أو أنشئه الآن من الزر بالأسفل.</div>';
     for (const r of reports) {
@@ -743,7 +810,7 @@ function apiForm(p, acc) {
       <div class="wide"><button class="small" data-p="${p}">حفظ إعدادات API</button></div>
     </div><div class="mut">المفاتيح تُحفظ مشفرة ولا تظهر بعد الحفظ. عند إدخال مفاتيح API كاملة تبدأ المزامنة فورًا ثم تلقائيًا كل 10 دقائق، ووضع Mock للتجربة بدون شبكة.</div>`;
 }
-async function loadOps(){try{const r=await api(`/api/brands/${currentBrand}/ops-config`);$('opsOpen').value=r.ops.branch_open===false?'0':'1';$('opsMenu').value=r.ops.menu_sync===false?'0':'1';}catch(e){}}
+async function loadOps(){const brand=currentBrand;try{const r=await api(`/api/brands/${brand}/ops-config`);if(currentBrand!==brand)return;$('opsOpen').value=r.ops.branch_open===false?'0':'1';$('opsMenu').value=r.ops.menu_sync===false?'0':'1';}catch(e){}}
 document.addEventListener('click',async(e)=>{if(e.target.id!=='opsSave')return;await api(`/api/brands/${currentBrand}/ops-config`,{method:'POST',body:JSON.stringify({auto_accept:true,branch_open:$('opsOpen').value==='1',menu_sync:$('opsMenu').value==='1'})});$('opsMsg').textContent='تم الحفظ — يُرسل للتطبيقات عبر API بعد التعاقد';});
 let ops86Items=[], ops86Sig='', ops86Loading=false;
 function renderOps86(menu){
@@ -766,7 +833,7 @@ function renderOps86(menu){
   updateOps86Buttons();
 }
 async function loadOps86(){
-  if(!currentBrand||ops86Loading||document.hidden) return;
+  if(meRole!=='merchant'||!currentBrand||ops86Loading||document.hidden) return;
   const brand=currentBrand; ops86Loading=true;
   try{const r=await api(`/api/brands/${brand}/menu`); if(currentBrand===brand&&Array.isArray(r.items)) renderOps86(r.items);}catch(e){}
   ops86Loading=false;
@@ -794,7 +861,7 @@ document.addEventListener('click',async(e)=>{
   $('ops86Msg').textContent=(available?'تم تشغيل الصنف. ':'تم إيقاف الصنف (86). ')+st;
   await selectBrand(currentBrand);
 });
-async function loadPos(){ try{ const r=await api(`/api/brands/${currentBrand}/pos-config`); $('posEnabled').value=r.pos.enabled?'1':'0'; $('posMode').value=r.pos.mode; $('posBase').value=r.pos.base_url||''; $('posOrdersPath').value=r.pos.orders_path||'/orders'; $('posStatusPath').value=r.pos.status_path||'/orders/{id}/status'; $('posMsg').textContent=r.has_key?'المفتاح محفوظ مشفرًا':''; }catch(e){} }
+async function loadPos(){ const brand=currentBrand; try{ const r=await api(`/api/brands/${brand}/pos-config`); if(currentBrand!==brand)return; $('posEnabled').value=r.pos.enabled?'1':'0'; $('posMode').value=r.pos.mode; $('posBase').value=r.pos.base_url||''; $('posOrdersPath').value=r.pos.orders_path||'/orders'; $('posStatusPath').value=r.pos.status_path||'/orders/{id}/status'; $('posMsg').textContent=r.has_key?'المفتاح محفوظ مشفرًا':''; }catch(e){} }
 document.addEventListener('click', async (e)=>{ if(e.target.id!=='posSave')return; await api(`/api/brands/${currentBrand}/pos-config`,{method:'POST',body:JSON.stringify({enabled:$('posEnabled').value==='1',mode:$('posMode').value,base_url:$('posBase').value.trim(),api_key:$('posKey').value,orders_path:$('posOrdersPath').value.trim(),status_path:$('posStatusPath').value.trim()})}); $('posKey').value=''; $('posMsg').textContent='تم الحفظ'; });
 function renderOps(d, accounts) {
   renderOps86(d.menu || []);
@@ -1162,11 +1229,14 @@ function renderAlerts(accounts) {
 let invData = null, invPlatform = null; // null = combined
 async function loadInvoices() {
     if (!currentBrand) return;
+    const brand = currentBrand;
     const period = $('invPeriod').value;
     let q;
     if (period === 'custom' && $('invFrom').value && $('invTo').value) q = `from=${$('invFrom').value}&to=${$('invTo').value}`;
     else q = `days=${period === 'custom' ? 7 : period}`;
-    invData = await api(`/api/brands/${currentBrand}/invoices?${q}`);
+    const data = await api(`/api/brands/${brand}/invoices?${q}`);
+    if (currentBrand !== brand) return;
+    invData = data;
     $('invApps').innerHTML = Object.entries(PLATFORM_AR).map(([p, ar]) =>
         `<button class="chip ${invPlatform === p ? 'on' : ''}" data-inv="${p}">فاتورة ${ar}</button>`).join('');
     $('invApps').querySelectorAll('button').forEach((b) => { b.onclick = () => { invPlatform = b.dataset.inv; renderInvoiceDoc(); loadInvoicesChips(); }; });
@@ -1239,7 +1309,7 @@ function renderMyLicense(me) {
       <div class="row"><span>المطعم المرخص</span><b>${escHtml(lic.restaurant_name || me.name || '-')}</b></div>
       <div class="row"><span>حالة الترخيص</span><span class="status lic-${escHtml(lic.state || 'active')}">${licStateAr(lic.state)}</span></div>
       <div class="row"><span>ينتهي في</span><b>${fmtDate(lic.expires_at)}</b></div>
-      <div class="row"><span>البراندات المسموحة</span><b>${lic.max_brands || 1}</b></div>
+      <div class="row"><span>البراندات</span><b>بدون حد</b></div>
       ${terms}
       ${me.terms_required ? '<div style="margin-top:12px"><button id="termsAccept">أوافق على شروط الاستخدام</button></div>' : '<div class="mut" style="margin-top:8px">تمت الموافقة على الشروط.</div>'}`;
     const btn = $('termsAccept');
@@ -1248,6 +1318,7 @@ function renderMyLicense(me) {
 }
 let allClients = [];
 async function loadClients() {
+    if (meRole !== 'owner') return;
     const box = $('clientList');
     if (!box) return;
     const data = await api('/api/admin/merchants');
@@ -1282,7 +1353,7 @@ function renderClients() {
           <div class="row" style="border:0;padding:0"><b>${escHtml(title)}</b><span class="status lic-${escHtml(lic.state || 'active')}">${licStateAr(lic.state)}</span></div>
           <div class="mut">المسؤول: ${escHtml(lic.contact_name || m.name || '-')} · الدخول: ${escHtml(m.email)}</div>
           ${m.password_reset_requested_at ? `<div style="color:#b71c1c;font-weight:900">طلب استعادة كلمة مرور — اضغط «رابط استعادة كلمة المرور» وابعته للعميل (صالح 30 دقيقة، مرة واحدة).</div>` : ''}
-          <div class="mut">حالة الترخيص: ${licStateAr(lic.state)} · ينتهي: ${fmtDate(lic.expires_at)} · البراندات: ${(m.brands || []).map((b) => escHtml(b.name_ar)).join('، ') || '-'} (${(m.brands || []).length}/${lic.max_brands || 1})${lic.notes ? ' · ملاحظات: ' + escHtml(lic.notes) : ''}</div>
+          <div class="mut">حالة الترخيص: ${licStateAr(lic.state)} · ينتهي: ${fmtDate(lic.expires_at)} · البراندات: ${(m.brands || []).map((b) => escHtml(b.name_ar)).join('، ') || '-'} (${(m.brands || []).length} براند — بدون حد)${lic.notes ? ' · ملاحظات: ' + escHtml(lic.notes) : ''}</div>
           <div class="acts">${actions}</div></div>`;
     };
     box.innerHTML = visibleBuyers.length ? visibleBuyers.map(row).join('')
@@ -1323,7 +1394,7 @@ $('clCreate').onclick = async () => {
     const body = {
         restaurant_name: $('clRestaurant').value.trim(), contact_name: $('clContact').value.trim(),
         email: $('clEmail').value.trim().toLowerCase(), password: $('clPassword').value,
-        license_days: Number($('clDays').value), max_brands: Number($('clMaxBrands').value) || 1,
+        license_days: Number($('clDays').value),
         notes: $('clNotes').value.trim(),
     };
     const showErr = (msg, fieldId) => { const box = $('clErr'); box.textContent = msg; box.classList.remove('hidden'); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (fieldId) $(fieldId).focus(); };
@@ -1331,7 +1402,6 @@ $('clCreate').onclick = async () => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)) { showErr('اكتب بريد دخول صحيح للعميل.', 'clEmail'); return; }
     if (body.password && body.password.length < 8) { showErr('كلمة المرور قصيرة: لازم تكون 8 أحرف أو أرقام على الأقل، أو امسحها وسيبها فاضية وسيتم توليدها تلقائيًا.', 'clPassword'); return; }
     if (!Number.isInteger(body.license_days) || body.license_days < 1) { showErr('اختر مدة ترخيص صحيحة.', 'clDays'); return; }
-    if (!Number.isInteger(body.max_brands) || body.max_brands < 1 || body.max_brands > 100) { showErr('عدد البراندات/الفروع لازم يكون من 1 إلى 100.', 'clMaxBrands'); return; }
     let r;
     try { r = await api('/api/admin/merchants', { method: 'POST', body: JSON.stringify(body) }); }
     catch { showErr('انتهت جلسة الدخول أو تعذر الاتصال. سجّل دخولك كمالك وحاول مرة أخرى.'); return; }
@@ -1342,11 +1412,10 @@ $('clCreate').onclick = async () => {
             email_exists: 'هذا البريد مستخدم من قبل. استخدم بريدًا آخر للعميل.',
             password_min8_required: 'كلمة المرور الأولية لازم تكون 8 أحرف أو أرقام على الأقل، أو اتركها فاضية وسيتم توليدها تلقائيًا.',
             bad_license_days: 'اختر مدة ترخيص صحيحة.',
-            bad_max_brands: 'عدد البراندات/الفروع لازم يكون من 1 إلى 100.',
             owner_only: 'إنشاء العميل للمالك فقط. سجّل دخولك بحساب المالك.',
             not_found: 'إنشاء العميل للمالك فقط. سجّل دخولك بحساب المالك.',
         };
-        const fieldByError = { restaurant_name_required: 'clRestaurant', valid_email_required: 'clEmail', email_exists: 'clEmail', password_min8_required: 'clPassword', bad_license_days: 'clDays', bad_max_brands: 'clMaxBrands' };
+        const fieldByError = { restaurant_name_required: 'clRestaurant', valid_email_required: 'clEmail', email_exists: 'clEmail', password_min8_required: 'clPassword', bad_license_days: 'clDays' };
         showErr(r.message_ar || messages[r.error] || 'تعذر إنشاء العميل. راجع البيانات وحاول مرة أخرى.', fieldByError[r.error]);
         return;
     }
@@ -1436,7 +1505,7 @@ const I18N = [
 ['برانداتك السابقة وبياناتها محفوظة هنا. للوصول لها: اضغط «كلمة مرور جديدة» ثم سجّل الدخول ببريد هذا الحساب وكلمة المرور الجديدة.','Your previous brands and their data are saved here. To access them, tap “New password”, then sign in with this account email and the new password.'],
 ['المسؤول:','Contact:'],['الدخول:','Login:'],['ينتهي:','Expires:'],['البراندات:','Brands:'],['ملاحظات:','Notes:'],
 ['إعادة تفعيل','Reactivate'],['إيقاف','Suspend'],['تجديد سنة','Renew 1 year'],['كلمة مرور جديدة','New password'],['حذف العميل','Delete client'],
-['المطعم المرخص','Licensed restaurant'],['حالة الترخيص','License status'],['ينتهي في','Expires on'],['البراندات المسموحة','Allowed brands'],
+['المطعم المرخص','Licensed restaurant'],['حالة الترخيص','License status'],['ينتهي في','Expires on'],['البراندات','Brands'],['بدون حد','Unlimited'],
 ['شروط الاستخدام','Terms of use'],['دخول المالك','Owner login'],['أوافق على شروط الاستخدام','I agree to the terms of use'],['تمت الموافقة على الشروط.','Terms accepted.'],
 ['هذا الترخيص خاص بالمطعم/العميل المسمى في الحساب فقط. ممنوع إعادة بيع الحساب أو مشاركته أو نقله لطرف آخر، وممنوع استخدام تحكم لمطعم غير المرخص له. يحق لإدارة تحكم إيقاف الترخيص عند المخالفة أو انتهاء مدة الاشتراك.','This license is only for the restaurant/client named on the account. Reselling, sharing or transferring the account is prohibited, as is using Tahakkum for an unlicensed restaurant. Tahakkum may suspend the license for violations or after expiry.'],
 ['بدون انتهاء','No expiry'],['موقوف','Suspended'],['منتهي','Expired'],

@@ -83,7 +83,7 @@ try {
     const owner = await login('owner@test.local', 'owner-test-password-123');
     assert.equal(owner.status, 200, 'owner login');
     const ownerBrands = await req('GET', '/api/brands', { cookie: owner.cookie });
-    assert.equal(ownerBrands.json.brands.length, 0, 'owner page/API has no brands');
+    assert.equal(ownerBrands.status, 403, 'owner page/API has no brands'); assert.equal(ownerBrands.json.error, 'owner_admin_only');
     const ownerCreateBrand = await req('POST', '/api/brands', { cookie: owner.cookie, body: { name_ar: 'براند مالك' } });
     assert.equal(ownerCreateBrand.status, 403, 'owner cannot create brands');
     assert.equal(ownerCreateBrand.json.error, 'owner_admin_only');
@@ -141,7 +141,7 @@ try {
     }});
     assert.equal(cTest.status, 200, 'create Test client: ' + JSON.stringify(cTest.json));
     assert.equal(cTest.json.license.state, 'active');
-    assert.equal(cTest.json.license.max_brands, 1);
+    assert.equal(cTest.json.license.max_brands, null, 'brands unlimited');
     assert.equal(cTest.json.brand.name_ar, 'Test');
     const lTest = await login('test-client@test.local', 'test-pass-123');
     assert.equal(lTest.status, 200, 'Test client login');
@@ -167,10 +167,10 @@ try {
     const crossInv = await req('GET', `/api/brands/${b1.json.brands[0].id}/invoices`, { cookie: l2.cookie });
     assert.equal(crossInv.status, 403, 'cross-tenant invoices forbidden');
 
-    // Brand limit enforced (client1 max 1).
+    // No brand limit: client1 (created with legacy max_brands=1) can add more.
     const over = await req('POST', '/api/brands', { cookie: l1.cookie, body: { name_ar: 'فرع إضافي' } });
-    assert.equal(over.status, 403);
-    assert.equal(over.json.error, 'brand_limit_reached');
+    assert.equal(over.status, 200, 'unlimited brands: ' + JSON.stringify(over.json));
+    assert.ok(over.json.brand.id);
 
     // Terms: agreed on the login page, so already accepted after login.
     const me1 = await req('GET', '/api/me', { cookie: l1.cookie });
@@ -220,11 +220,11 @@ try {
     assert.equal(buyers.length, 3, 'three buying restaurants listed');
     const ghostListed = list.json.merchants.find((m) => m.email === 'ghost@test.local');
     assert.ok(ghostListed && !ghostListed.license, 'unlicensed login visible to owner with no license');
-    assert.ok(buyers.every((m) => m.license && m.license.state && 'expires_at' in m.license && m.brands.length === 1));
+    assert.ok(buyers.every((m) => m.license && m.license.state && 'expires_at' in m.license && m.brands.length >= 1));
     assert.ok(buyers.some((m) => m.license.restaurant_name === 'مطعم العميل الأول'), 'buyer restaurant name listed');
     assert.equal(list.json.merchants.some((m) => m.internal_archive), false, 'no legacy archive');
     const ownerBrandsAfter = await req('GET', '/api/brands', { cookie: owner.cookie });
-    assert.equal(ownerBrandsAfter.json.brands.length, 0, 'owner still has no brands');
+    assert.equal(ownerBrandsAfter.status, 403, 'owner still has no brands');
 
     // App credential linking: each client links own platform accounts,
     // passwords never returned, cross-tenant access forbidden, update

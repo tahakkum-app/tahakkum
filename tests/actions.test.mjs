@@ -57,7 +57,7 @@ try {
   const owner = await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'owner-test-password-123', terms_accepted: true } });
   ok(owner, 'owner login');
   ok(await req('GET', '/api/me', { cookie: owner.cookie }), 'me');
-  assert.deepEqual((await req('GET', '/api/brands', { cookie: owner.cookie })).json.brands, [], 'owner admin only');
+  const ownerBrandsRes = await req('GET', '/api/brands', { cookie: owner.cookie }); assert.equal(ownerBrandsRes.status, 403, 'owner admin only: no merchant brands API'); assert.equal(ownerBrandsRes.json.error, 'owner_admin_only');
 
   const created = await req('POST', '/api/admin/merchants', { cookie: owner.cookie,
     body: { restaurant_name: 'مطعم الأفعال', email: 'client@test.local', password: 'client-test-pass-1', license_days: 365, max_brands: 2 } });
