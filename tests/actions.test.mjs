@@ -108,6 +108,27 @@ try {
   ok(menuOff, 'toggle menu item');
   for (const p of APPS) assert.equal(menuOff.json.propagation[p].ok, true, 'menu toggle -> ' + p);
 
+  // Shared product (no platform) with category/description/image/availability
+  // entered once in Tahakkum propagates to all apps.
+  const shared = await req('POST', `/api/brands/${brandId}/menu`, { cookie: client.cookie,
+    body: { name_ar: 'عصير برتقال', price: 18, category_ar: 'مشروبات',
+      description_ar: 'عصير طبيعي 350 مل', image_url: 'https://example.com/juice.png', available: true } });
+  ok(shared, 'add shared product');
+  assert.equal(shared.json.item.platform, null, 'shared product has no single platform');
+  assert.equal(shared.json.item.category_ar, 'مشروبات');
+  assert.equal(shared.json.item.description_ar, 'عصير طبيعي 350 مل');
+  assert.equal(shared.json.item.image_url, 'https://example.com/juice.png');
+  for (const p of APPS) assert.equal(shared.json.propagation[p].ok, true, 'shared product -> ' + p);
+  const sharedEdit = await req('PATCH', `/api/brands/${brandId}/menu/${shared.json.item.id}`,
+    { cookie: client.cookie, body: { price: 20, available: false } });
+  ok(sharedEdit, 'edit shared product');
+  assert.equal(sharedEdit.json.item.price, 20);
+  assert.equal(sharedEdit.json.item.available, false);
+  for (const p of APPS) assert.equal(sharedEdit.json.propagation[p].ok, true, 'shared edit -> ' + p);
+  const badImg = await req('POST', `/api/brands/${brandId}/menu`, { cookie: client.cookie,
+    body: { name_ar: 'x', price: 1, image_url: 'javascript:alert(1)' } });
+  assert.equal(badImg.status, 400, 'bad image url rejected');
+
   // Ops settings propagate to all apps.
   ok(await req('GET', `/api/brands/${brandId}/ops-config`, { cookie: client.cookie }), 'get ops');
   const ops = await req('POST', `/api/brands/${brandId}/ops-config`, { cookie: client.cookie,
