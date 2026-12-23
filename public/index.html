@@ -169,6 +169,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
   <div id="loginView">
     <div style="text-align:end;margin-bottom:10px"><button class="langbtn" id="langBtnLogin" type="button">English</button></div><div class="hero"><h1>تَحكُّم</h1><p>كل تطبيقات التوصيل في واجهة واحدة — ربط رسمي بالـAPI، مبيعات وفواتير وتقارير بدون دخول بوابات.</p></div>
     <div class="card">
+      <div id="ownerLoginLabel" class="hidden" style="font-size:20px;font-weight:900;margin-bottom:10px">دخول المالك</div>
       <label>البريد الإلكتروني أو اسم المستخدم</label><input id="loginEmail" autocomplete="username">
       <label>كلمة المرور</label><div class="passwrap"><input id="loginPass" type="password" autocomplete="current-password"><button type="button" id="showPass" aria-label="إظهار كلمة المرور">إظهار</button></div>
       <div style="margin-top:6px"><button type="button" class="ghost small" id="forgotBtn">نسيت كلمة المرور؟</button></div>
@@ -186,14 +187,16 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
         <div style="margin-top:10px"><button type="button" id="resetSubmit" style="width:100%">حفظ كلمة المرور الجديدة</button></div>
         <p id="resetMsg" class="hidden" role="status"></p>
       </div>
+      <!--login-terms-start-->
       <div id="loginTerms" style="margin-top:16px;border:2px solid #c62828;border-radius:10px;padding:14px;background:#fff5f5;color:#b71c1c;font-weight:800;font-size:17px;line-height:1.9;font-family:'Segoe UI',Tahoma,Arial,sans-serif">
-        <div style="font-size:20px;font-weight:900;text-decoration:underline">شروط الاستخدام (للعميل فقط)</div>
+        <div style="font-size:20px;font-weight:900;text-decoration:underline">شروط الاستخدام</div>
         <div>هذا الترخيص خاص بالمطعم/العميل المسمى في الحساب فقط. ممنوع إعادة بيع الحساب أو مشاركته أو نقله لطرف آخر، وممنوع استخدام تحكم لمطعم غير المرخص له. يحق لإدارة تحكم إيقاف الترخيص عند المخالفة أو انتهاء مدة الاشتراك.</div>
         <label style="display:flex;align-items:center;gap:10px;margin-top:10px;cursor:pointer;color:#b71c1c;font-weight:900;font-size:18px">
           <input type="checkbox" id="termsAgree" style="width:24px;height:24px;accent-color:#c62828">
           <span>تمت الموافقة على الشروط.</span>
         </label>
       </div>
+      <!--login-terms-end-->
       <div style="margin-top:14px"><button id="loginBtn" style="width:100%">دخول</button></div>
       <p id="passwordChanged" class="hidden" role="status">تم تغيير كلمة المرور. سجّل دخولك بكلمة المرور الجديدة.</p>
       <div class="err hidden" id="loginErr">بيانات الدخول غير صحيحة.</div>
@@ -358,18 +361,28 @@ async function api(path, opts = {}) {
     if (r.status === 401) { showLogin(); throw new Error('auth'); }
     return r.json();
 }
-function showLogin() { $('loginView').classList.remove('hidden'); $('appView').classList.add('hidden'); const t = $('termsAgree'); if (t) t.checked = false; $('loginBtn').disabled = false; }
+// Separate owner login at /owner: the server strips the terms box from that
+// page entirely, so the owner never sees it. The client login at / keeps the
+// red mandatory terms and the button stays locked until agreement.
+const OWNER_LOGIN = location.pathname === '/owner' || location.pathname === '/owner/';
+if (OWNER_LOGIN) { const l = $('ownerLoginLabel'); if (l) l.classList.remove('hidden'); const f = $('forgotBtn'); if (f) f.classList.add('hidden'); }
+function syncLoginBtn() { const t = $('termsAgree'); $('loginBtn').disabled = !OWNER_LOGIN && !!t && !t.checked; }
+function showLogin() { $('loginView').classList.remove('hidden'); $('appView').classList.add('hidden'); const t = $('termsAgree'); if (t) t.checked = false; syncLoginBtn(); }
+{ const t = $('termsAgree'); if (t) t.onchange = syncLoginBtn; }
+syncLoginBtn();
 function showApp() { $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); }
 
-// Terms are for clients only: never block the login button here (the owner
-// signs in without agreeing). The server rejects a client who did not agree.
+// Terms are for clients only (mandatory on /). The owner page /owner has no
+// terms box at all. The server still rejects a client who did not agree,
+// even if they try the owner page.
 $('loginBtn').onclick = async () => {
     $('loginErr').classList.add('hidden');
+    const t = $('termsAgree');
     const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email: $('loginEmail').value.trim().toLowerCase(), password: $('loginPass').value, terms_accepted: $('termsAgree').checked }) });
+        body: JSON.stringify({ email: $('loginEmail').value.trim().toLowerCase(), password: $('loginPass').value, terms_accepted: !!(t && t.checked) }) });
     if (!r.ok) {
         let msg = 'بيانات الدخول غير صحيحة.';
-        try { const e = await r.json(); if (e.error === 'license_expired' || e.error === 'license_suspended' || e.error === 'terms_not_accepted') msg = lang === 'en' ? e.message_en : e.message_ar; if (e.error === 'terms_not_accepted') { $('loginTerms').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('termsAgree').focus(); } } catch {}
+        try { const e = await r.json(); if (e.error === 'license_expired' || e.error === 'license_suspended' || e.error === 'terms_not_accepted') msg = lang === 'en' ? e.message_en : e.message_ar; if (e.error === 'terms_not_accepted' && $('loginTerms')) { $('loginTerms').scrollIntoView({ behavior: 'smooth', block: 'center' }); if (t) t.focus(); } } catch {}
         $('loginErr').textContent = msg;
         return $('loginErr').classList.remove('hidden');
     }
@@ -1407,7 +1420,7 @@ const I18N = [
 ['المسؤول:','Contact:'],['الدخول:','Login:'],['ينتهي:','Expires:'],['البراندات:','Brands:'],['ملاحظات:','Notes:'],
 ['إعادة تفعيل','Reactivate'],['إيقاف','Suspend'],['تجديد سنة','Renew 1 year'],['كلمة مرور جديدة','New password'],['حذف العميل','Delete client'],
 ['المطعم المرخص','Licensed restaurant'],['حالة الترخيص','License status'],['ينتهي في','Expires on'],['البراندات المسموحة','Allowed brands'],
-['شروط الاستخدام (للعميل فقط)','Terms of use (clients only)'],['شروط الاستخدام','Terms of use'],['أوافق على شروط الاستخدام','I agree to the terms of use'],['تمت الموافقة على الشروط.','Terms accepted.'],
+['شروط الاستخدام','Terms of use'],['دخول المالك','Owner login'],['أوافق على شروط الاستخدام','I agree to the terms of use'],['تمت الموافقة على الشروط.','Terms accepted.'],
 ['هذا الترخيص خاص بالمطعم/العميل المسمى في الحساب فقط. ممنوع إعادة بيع الحساب أو مشاركته أو نقله لطرف آخر، وممنوع استخدام تحكم لمطعم غير المرخص له. يحق لإدارة تحكم إيقاف الترخيص عند المخالفة أو انتهاء مدة الاشتراك.','This license is only for the restaurant/client named on the account. Reselling, sharing or transferring the account is prohibited, as is using Tahakkum for an unlicensed restaurant. Tahakkum may suspend the license for violations or after expiry.'],
 ['بدون انتهاء','No expiry'],['موقوف','Suspended'],['منتهي','Expired'],
 ['بيانات دخول العميل — بريد:','Client login — email:'],['كلمة المرور الأولية (تظهر مرة واحدة، سلّمها للعميل):','Initial password (shown once, give it to the client):'],

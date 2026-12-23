@@ -724,9 +724,16 @@ const server = http.createServer(async (req, res) => {
             return send(res, 200, { ok: true, order: order.platform_order_id, pos_status: status });
         }
         if (!url.pathname.startsWith('/api/')) {
-            const file = path.join(PUBLIC_DIR, url.pathname === '/' ? 'index.html' : url.pathname);
+            // Separate owner login page at /owner: same app, but the client
+            // terms box is stripped out server-side so the owner never sees
+            // it. The client login at / keeps the red mandatory terms, and
+            // /api/login still rejects a client who did not agree.
+            const ownerPage = url.pathname === '/owner' || url.pathname === '/owner/';
+            const file = path.join(PUBLIC_DIR, (url.pathname === '/' || ownerPage) ? 'index.html' : url.pathname);
             if (file.startsWith(PUBLIC_DIR) && fs.existsSync(file) && fs.statSync(file).isFile()) {
-                return send(res, 200, fs.readFileSync(file, 'utf8'), { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+                let html = fs.readFileSync(file, 'utf8');
+                if (ownerPage) html = html.replace(/<!--login-terms-start-->[\s\S]*?<!--login-terms-end-->/, '');
+                return send(res, 200, html, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
             }
             return send(res, 404, { error: 'not_found' });
         }
