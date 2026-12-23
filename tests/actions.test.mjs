@@ -148,6 +148,29 @@ try {
     body: { brand_id: brandId, platform_order_id: 'A-jahez', status: 'ready' } });
   ok(posHook, 'pos webhook');
 
+  // Order alerts per app with toggles: cancelled jahez alert off, new keeta off.
+  const cancelHook = await req('POST', '/api/webhooks/jahez', { headers: { 'x-api-key': 'jz-key' },
+    body: { order: { id: 'C-jahez', status: 'cancelled', total: 40, merchant_id: 'm-jahez' } } });
+  ok(cancelHook, 'cancelled webhook');
+  let dashAlerts = await req('GET', `/api/brands/${brandId}/dashboard`, { cookie: client.cookie });
+  assert.ok(dashAlerts.json.order_alerts.some((a) => a.id === 'C-jahez' && a.kind === 'cancelled'), 'cancelled alert on by default');
+  assert.ok(dashAlerts.json.order_alerts.some((a) => a.platform === 'keeta' && a.kind === 'new'), 'new alert on by default');
+  const alertOps = await req('POST', `/api/brands/${brandId}/ops-config`, { cookie: client.cookie,
+    body: { alerts: { jahez: { cancelled: false }, keeta: { new: false } } } });
+  ok(alertOps, 'toggle alerts');
+  assert.equal(alertOps.json.ops.alerts.jahez.cancelled, false);
+  assert.equal(alertOps.json.ops.alerts.jahez.new, true, 'other toggle preserved');
+  assert.equal(alertOps.json.ops.alerts.keeta.new, false);
+  dashAlerts = await req('GET', `/api/brands/${brandId}/dashboard`, { cookie: client.cookie });
+  assert.equal(dashAlerts.json.order_alerts.some((a) => a.id === 'C-jahez'), false, 'cancelled alert toggled off');
+  assert.equal(dashAlerts.json.order_alerts.some((a) => a.platform === 'keeta' && a.kind === 'new'), false, 'new alert toggled off');
+  assert.ok(dashAlerts.json.order_alerts.some((a) => a.platform === 'jahez' && a.kind === 'new'), 'jahez new alert still on');
+  const alertBack = await req('POST', `/api/brands/${brandId}/ops-config`, { cookie: client.cookie,
+    body: { alerts: { jahez: { cancelled: true }, keeta: { new: true } } } });
+  ok(alertBack, 'toggle alerts back on');
+  dashAlerts = await req('GET', `/api/brands/${brandId}/dashboard`, { cookie: client.cookie });
+  assert.ok(dashAlerts.json.order_alerts.some((a) => a.id === 'C-jahez'), 'cancelled alert back on');
+
   // Unlink one app; legacy routes stay gone.
   ok(await req('DELETE', `/api/brands/${brandId}/platform-accounts/${accountIds.chefz}`, { cookie: client.cookie }), 'unlink app');
   assert.equal((await req('GET', `/api/brands/${brandId}/import-orders`, { cookie: client.cookie })).status, 404, 'no import route');

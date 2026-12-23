@@ -102,7 +102,6 @@ try {
     assert.equal(cross.status, 403, 'cross-tenant dashboard forbidden');
     const crossInv = await req('GET', `/api/brands/${b1.json.brands[0].id}/invoices`, { cookie: l2.cookie });
     assert.equal(crossInv.status, 403, 'cross-tenant invoices forbidden');
-    assert.ok(!archiveBrands.json.brands.some((b) => b.id === b1.json.brands[0].id), 'archive excludes buyer brands');
 
     // Brand limit enforced (client1 max 1).
     const over = await req('POST', '/api/brands', { cookie: l1.cookie, body: { name_ar: 'فرع إضافي' } });
@@ -151,13 +150,13 @@ try {
     assert.equal(back2.status, 200, 'renewed login');
 
     // Owner buyer list shows both purchasers with license state/expiry,
-    // separate from the internal archive; owner still has no brands.
+    // owner still has no brands.
     const list = await req('GET', '/api/admin/merchants', { cookie: owner.cookie });
     const buyers = list.json.merchants.filter((m) => !m.internal_archive);
     assert.equal(buyers.length, 2, 'two buying restaurants listed');
     assert.ok(buyers.every((m) => m.license && m.license.state && 'expires_at' in m.license && m.brands.length === 1));
     assert.ok(buyers.some((m) => m.license.restaurant_name === 'مطعم العميل الأول'), 'buyer restaurant name listed');
-    assert.ok(list.json.merchants.some((m) => m.internal_archive && m.brands.length === 0 && m.brand_count >= 2), 'archive preserved separately without exposing brand names');
+    assert.equal(list.json.merchants.some((m) => m.internal_archive), false, 'no legacy archive');
     const ownerBrandsAfter = await req('GET', '/api/brands', { cookie: owner.cookie });
     assert.equal(ownerBrandsAfter.json.brands.length, 0, 'owner still has no brands');
 

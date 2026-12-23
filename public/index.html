@@ -222,14 +222,9 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
       <div class="demonote hidden" id="clResult" style="margin-top:12px"></div>
       <div class="err hidden" id="clErr"></div>
     </div>
-    <details class="card" id="archiveBox" style="margin-top:12px">
-      <summary style="cursor:pointer">بيانات محفوظة</summary>
-      <div class="mut" style="margin:10px 0">بيانات سابقة محفوظة ولا تظهر في قائمة المشترين. للوصول لها عند الحاجة فقط، أعد تعيين كلمة مرور حسابها ثم سجّل الدخول به.</div>
-      <div id="archiveActions"></div>
-    </details>
     </section>
     <div class="demonote hidden" id="demoNote"></div>
-    <div id="alerts"></div>
+    <div id="alerts"></div><div id="orderAlerts"></div>
     <section id="overviewSection"><div class="band">
       <div><b id="stOrders">-</b>الطلبات المكتملة اليوم</div>
       <div><b id="stGross">-</b>مبيعات اليوم قبل النسبة (ر.س)</div>
@@ -461,6 +456,9 @@ async function selectBrand(id) {
         ? (d.today_gross > 0 ? 'الصافي غير محسوب: أدخل نسبة كل تطبيق في بطاقته بالأسفل ليظهر الصافي. لا نفترض نسبة من عندنا.' : 'الصافي يظهر بعد أول مبيعات حقيقية وإدخال نسبة التطبيق.')
         : (d.net_partial ? `الصافي جزئي: محسوب فقط لـ${d.net_known_apps} من ${d.net_apps_with_sales} تطبيقات لها مبيعات اليوم، لأن باقي التطبيقات لم تُدخل نسبتها بعد.` : 'الصافي محسوب من النسب المدخلة لكل تطبيق له مبيعات اليوم.')
         + (d.today_all ? ` · ملغي اليوم: ${d.today_cancelled} من ${d.today_all} (${d.today_cancel_rate ?? 0}%) بقيمة ${(d.today_cancelled_gross || 0).toLocaleString('en-US')} ر.س، غير محسوب في المبيعات.` : ' · لا طلبات حقيقية اليوم بعد.');
+    orderAlertsData = d.order_alerts || [];
+    alertSettingsData = d.alert_settings || {};
+    renderOrderAlerts();
     const accounts = (await api(`/api/brands/${id}/platform-accounts`)).accounts;
     renderAlerts(accounts);
     renderOps(d, accounts); loadPos(); loadOps(); renderAppSections(d, accounts);
@@ -475,7 +473,7 @@ async function selectBrand(id) {
 }
 
 
-const SRC_AR = { real:'حقيقي', real_no_orders:'حقيقي (لا طلبات في الفترة)', demo:'تجريبي', not_connected:'غير مربوط', connected_not_working:'مربوط ولا يسحب بيانات' };
+const SRC_AR = { real:'حقيقي', real_no_orders:'حقيقي (لا طلبات في الفترة)', demo:'تجريبي', not_connected:'غير مربوط', connected_not_working:'مربوط وبانتظار المزامنة' };
 const SRC_CLS = { real:'active', real_no_orders:'active', demo:'pending', not_connected:'broken', connected_not_working:'broken' };
 const AN_TABS = [['dashboard','لوحة المعلومات'],['insights','الأكثر مبيعًا والمكسب'],['sales','المبيعات'],['operations','العمليات'],['orders','الطلبات'],['customers','العملاء'],['rewards','المكافآت']];
 const WD_AR = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
@@ -679,6 +677,10 @@ function renderAppSections(d, accounts) {
             <div class="apphead"><b>${ar}</b>${v.demo ? '<span class="demobadge">تجريبي</span>' : ''}${acc ? credHtml : ''}<span class="spacer" style="flex:1"></span></div>
             ${acc ? '' : credHtml}
             ${supportNote}
+            <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:6px 0">
+              <label><input type="checkbox" data-alert-new="${p}" ${alertSettingsData[p]?.new !== false ? 'checked' : ''}> تنبيه الطلبات الجديدة</label>
+              <label><input type="checkbox" data-alert-cancelled="${p}" ${alertSettingsData[p]?.cancelled !== false ? 'checked' : ''}> تنبيه الطلبات الملغاة</label>
+            </div>
             ${acc ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${syncInfo(acc)}<button class="small" data-sync="${acc.id}">مزامنة API الآن</button><button class="small ghost" data-unlink="${acc.id}">إلغاء الربط</button></div>
             <details style="margin-top:8px"><summary style="cursor:pointer">حالة التعاقد وإعدادات API</summary>${apiForm(p, acc)}</details>` : ''}
             ${v.demo_orders ? `<div class="mut">يوجد ${v.demo_orders} طلب تجريبي اليوم بقيمة ${v.demo_gross.toLocaleString('en-US')} ر.س غير محسوب في أرقام هذه البطاقة.</div>` : ''}
@@ -716,6 +718,8 @@ function renderAppSections(d, accounts) {
         };
         const syncBtn = card.querySelector('button[data-sync]');
         if (syncBtn) syncBtn.onclick = () => syncNow(syncBtn.dataset.sync, syncBtn);
+        card.querySelectorAll('input[data-alert-new]').forEach((cb) => cb.onchange = () => toggleAlert(p, 'new', cb.checked));
+        card.querySelectorAll('input[data-alert-cancelled]').forEach((cb) => cb.onchange = () => toggleAlert(p, 'cancelled', cb.checked));
         const connBtn = card.querySelector('button[data-p]');
         if (connBtn && !acc) connBtn.onclick = () => connect(p);
     }
@@ -835,6 +839,21 @@ async function connect(platform) {
 
 
 /* ---- sync alerts ---- */
+let orderAlertsData = [], alertSettingsData = {};
+function renderOrderAlerts() {
+    const el = $('orderAlerts');
+    if (!el) return;
+    el.innerHTML = orderAlertsData.length ? orderAlertsData.slice(0, 10).map((a) =>
+        `<div class="warnnote" style="${a.kind === 'cancelled' ? '' : 'background:#e6f4ea;color:#14532d'}">${a.kind === 'cancelled' ? 'طلب ملغي' : 'طلب جديد'} · ${PLATFORM_AR[a.platform] || a.platform} · ${a.id} · ${Number(a.gross || 0).toLocaleString('en-US')} ر.س · ${new Date(a.at).toLocaleString('ar-EG')}</div>`).join('')
+        : '<div class="mut">لا تنبيهات طلبات حاليًا.</div>';
+}
+async function toggleAlert(platform, kind, enabled) {
+    const alerts = JSON.parse(JSON.stringify(alertSettingsData || {}));
+    alerts[platform] = { ...(alerts[platform] || {}), [kind]: enabled };
+    const r = await api(`/api/brands/${currentBrand}/ops-config`, { method: 'POST', body: JSON.stringify({ alerts }) });
+    alertSettingsData = r.ops.alerts;
+    await selectBrand(currentBrand);
+}
 function renderAlerts(accounts) {
     const bad = (accounts || []).filter((a) => a.last_error || a.status === 'broken');
     const el = $('alerts');

@@ -120,6 +120,26 @@ const dayKey = (t) => new Date(new Date(t).getTime() + RIYADH_MS).toISOString().
 // latter as completed sales.
 const isCancelled = (o) => String(o.status || '').includes('cancel');
 
+function alertSettings(brand) {
+    const saved = brand?.ops_config?.alerts || {};
+    return Object.fromEntries(PLATFORMS.map((p) => [p, {
+        new: saved[p]?.new !== false,
+        cancelled: saved[p]?.cancelled !== false,
+    }]));
+}
+function orderAlerts(brandId, brand) {
+    const settings = alertSettings(brand);
+    return store.find('orders', (o) => o.brand_id === brandId && o.demo !== true)
+        .filter((o) => {
+            const kind = isCancelled(o) ? 'cancelled' : 'new';
+            return settings[o.platform]?.[kind] !== false;
+        })
+        .sort((a, b) => String(b.placed_at).localeCompare(String(a.placed_at)))
+        .slice(0, 30)
+        .map((o) => ({ id: o.platform_order_id, platform: o.platform,
+            kind: isCancelled(o) ? 'cancelled' : 'new', status: o.status,
+            gross: o.gross, at: o.placed_at }));
+}
 function brandDashboard(brandId) {
     // Data-trust rule: demo orders NEVER enter headline totals. They are
     // reported separately (demo_today / per-platform demo_*) and labelled.
@@ -208,6 +228,8 @@ function brandDashboard(brandId) {
         by_platform: byPlatform,
         menu: store.find('menu_items', (m) => m.brand_id === brandId),
         offers: store.find('offers', (o) => o.brand_id === brandId),
+        alert_settings: alertSettings(brand),
+        order_alerts: orderAlerts(brandId, brand),
         demo: demo.length > 0,
     };
 }
@@ -947,11 +969,25 @@ const server = http.createServer(async (req, res) => {
         if (opsMatch && !canAccess(opsMatch[1])) return send(res, 403, { error: 'forbidden' });
         if (opsMatch && req.method === 'GET') {
             const brand = store.one('brands', (b) => b.id === opsMatch[1]);
-            return send(res, 200, { ops: brand?.ops_config || { auto_accept:false, branch_open:true, menu_sync:true } });
+            return send(res, 200, { ops: { auto_accept:false, branch_open:true, menu_sync:true, ...(brand?.ops_config || {}), alerts: alertSettings(brand) } });
         }
         if (opsMatch && req.method === 'POST') {
             const body = await readBody(req);
-            store.update('brands', opsMatch[1], { ops_config: { auto_accept:!!body.auto_accept, branch_open:body.branch_open!==false, menu_sync:body.menu_sync!==false, updated_at:new Date().toISOString() } });
+            const existingOps = store.one('brands', (b) => b.id === opsMatch[1])?.ops_config || {};
+            const alerts = alertSettings({ ops_config: existingOps });
+            if (body.alerts && typeof body.alerts === 'object') {
+                for (const p of PLATFORMS) {
+                    if (body.alerts[p] && typeof body.alerts[p] === 'object') {
+                        if ('new' in body.alerts[p]) alerts[p].new = !!body.alerts[p].new;
+                        if ('cancelled' in body.alerts[p]) alerts[p].cancelled = !!body.alerts[p].cancelled;
+                    }
+                }
+            }
+            store.update('brands', opsMatch[1], { ops_config: {
+                auto_accept: 'auto_accept' in body ? !!body.auto_accept : !!existingOps.auto_accept,
+                branch_open: 'branch_open' in body ? body.branch_open !== false : existingOps.branch_open !== false,
+                menu_sync: 'menu_sync' in body ? body.menu_sync !== false : existingOps.menu_sync !== false,
+                alerts, updated_at: new Date().toISOString() } });
             const ops = store.one('brands',(b)=>b.id===opsMatch[1]).ops_config;
             const propagation = await propagateToApps(opsMatch[1], 'ops', { ops });
             await store.flush();
