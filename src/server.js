@@ -17,6 +17,17 @@ import { autoAcceptedStatus, enforceAutoAcceptOps, migrateAutoAccept } from './a
 const DATA_DIR = process.env.DATA_DIR || new URL('../data', import.meta.url).pathname;
 const PORT = Number(process.env.PORT || 8080);
 const PUBLIC_DIR = new URL('../public', import.meta.url).pathname;
+// Build version = hash of the shipped page, so any deploy that changes
+// the UI changes the version and open tabs reload themselves once.
+const BUILD_VERSION = (() => {
+    try { return crypto.createHash('sha256').update(fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'))).digest('hex').slice(0, 16); }
+    catch { return 'dev'; }
+})();
+const NO_CACHE_HEADERS = {
+    'cache-control': 'no-store, no-cache, must-revalidate, max-age=0',
+    pragma: 'no-cache',
+    expires: '0',
+};
 
 console.log('[tahakkum] booting');
 const store = new Store(DATA_DIR);
@@ -154,7 +165,7 @@ function brandTenantBlocked(brandId) {
 
 function send(res, code, body, headers = {}) {
     const payload = typeof body === 'string' ? body : JSON.stringify(body);
-    res.writeHead(code, { 'content-type': typeof body === 'string' ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8', ...headers });
+    res.writeHead(code, { 'content-type': typeof body === 'string' ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8', ...NO_CACHE_HEADERS, ...headers });
     res.end(payload);
 }
 
@@ -644,7 +655,8 @@ const server = http.createServer(async (req, res) => {
                 message_en: 'Your new password is set. Sign in with it now.' },
                 { 'set-cookie': 'th_session=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax' });
         }
-        if (url.pathname === '/health') return send(res, 200, { ok: true, at: new Date().toISOString() });
+        if (url.pathname === '/health') return send(res, 200, { ok: true, build: BUILD_VERSION, at: new Date().toISOString() });
+        if (url.pathname === '/api/build-version') return send(res, 200, { build: BUILD_VERSION });
 
 
         // Official partner webhooks: POST /api/webhooks/<platform>.
@@ -746,7 +758,8 @@ const server = http.createServer(async (req, res) => {
             if (file.startsWith(PUBLIC_DIR) && fs.existsSync(file) && fs.statSync(file).isFile()) {
                 let html = fs.readFileSync(file, 'utf8');
                 if (ownerPage) html = html.replace(/<!--login-terms-start-->[\s\S]*?<!--login-terms-end-->/, '');
-                return send(res, 200, html, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+                html = html.split('__TAHAKKUM_BUILD__').join(BUILD_VERSION);
+                return send(res, 200, html, { 'content-type': 'text/html; charset=utf-8' });
             }
             return send(res, 404, { error: 'not_found' });
         }
