@@ -72,6 +72,13 @@ try {
     assert.equal(keeta.cancelled_gross, 50);
     assert.equal(ins.items_available, false, 'no invented items');
     assert.deepEqual(ins.best_sellers, []);
+    // Rewards is a display-only placeholder: no data source, no invented
+    // formula or numbers, and the UI explains that in Arabic.
+    assert.equal(an.json.sections.rewards, 'unavailable', 'rewards has no data source yet');
+    const ui = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+    assert.ok(ui.includes('نقاط ولاء بيجمعها العميل داخل تطبيق التوصيل نفسه'), 'rewards explanation present');
+    assert.ok(ui.includes('الحساب عند التطبيق نفسه'), 'rewards formula owner explained');
+    assert.ok(ui.includes('مفيش أرقام مخترعة'), 'rewards no-invented-numbers note present');
     console.log('analytics-insights: all assertions passed');
 } finally {
     server.kill('SIGTERM');
