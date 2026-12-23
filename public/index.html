@@ -301,7 +301,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
 <script>
 const $ = (id) => document.getElementById(id);
 const PLATFORM_AR = { hungerstation:'هنقرستيشن', jahez:'جاهز', toyou:'تويو', keeta:'كيتا', ninja:'نينجا', chefz:'ذا شيفز' };
-const ERR_AR = { api_not_contracted:'لسه مفيش تعاقد API مفعّل مع التطبيق', api_not_configured:'التعاقد موجود لكن مفاتيح أو رابط API ناقص', api_auth_failed:'مفاتيح API مرفوضة', api_unreachable:'تعذر الوصول لواجهة API', api_bad_json:'رد API غير مفهوم', sync_paused:'المزامنة غير مفعلة لهذا التطبيق بعد', rate_limited:'التطبيق حدّد عدد الطلبات مؤقتًا', connector_exception:'خطأ داخلي في الربط' };
+const ERR_AR = { api_not_contracted:'لسه مفيش تعاقد API مفعّل مع التطبيق', api_not_configured:'التعاقد موجود لكن مفاتيح أو رابط API ناقص', api_auth_failed:'مفاتيح API مرفوضة', api_unreachable:'تعذر الوصول لواجهة API', api_bad_json:'رد API غير مفهوم',  rate_limited:'التطبيق حدّد عدد الطلبات مؤقتًا', connector_exception:'خطأ داخلي في الربط' };
 const CONTRACT_AR = { not_started:'لم يبدأ التعاقد', in_negotiation:'جاري التعاقد', contracted:'تم التعاقد', keys_received:'استلمنا المفاتيح', live:'يعمل رسميًا' };
 function syncInfo(acc) {
     const t = acc.last_sync_at ? new Date(acc.last_sync_at).toLocaleString('ar-EG') : 'لم تتم مزامنة بعد';

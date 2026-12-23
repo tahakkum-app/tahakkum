@@ -3,9 +3,9 @@
 // official-API integration that only runs after a partner contract supplies
 // credentials + confirmed endpoints. Until then the connector is explicit:
 // api_not_contracted / api_not_configured, and makes NO network call.
-// ToYou is a disabled placeholder (owner stop order 2026-12-19): no login,
-// sync, probing or credential use, even if keys are entered, until the owner
-// explicitly reverses the stop AND a contract exists.
+// Every app, ToYou included, is a normal API integration: it only runs
+// after a partner contract supplies credentials + confirmed endpoints,
+// or in explicit mock mode with no network call.
 
 export const CONTRACT_STATUSES = ['not_started', 'in_negotiation', 'contracted', 'keys_received', 'live'];
 
@@ -41,11 +41,10 @@ export const API_PLATFORMS = {
     onboarding: 'Partner integration request -> contract -> API credentials + branch id -> sandbox -> live',
   },
   toyou: {
-    label_ar: 'تويو', env: 'TY', auth: 'disabled_placeholder',
-    default_base_url: '', default_orders_path: '',
+    label_ar: 'تويو', env: 'TY', auth: 'api_key_bearer',
+    default_base_url: '', default_orders_path: '/orders',
     credential_fields: ['merchant_id', 'api_key', 'api_secret'],
-    onboarding: 'DISABLED by owner stop order 2026-12-19. Contract discussion only; no technical access.',
-    disabled: true,
+    onboarding: 'Partner integration request -> contract -> API credentials + branch id -> sandbox -> live',
   },
 };
 
@@ -93,7 +92,6 @@ export function resolveConfig(platform, account = {}, secretRaw = '') {
 }
 
 export function configProblem(platform, cfg) {
-  if (API_PLATFORMS[platform].disabled) return 'sync_paused';
   if (cfg.mode === 'mock') return null;
   if (!['keys_received', 'live'].includes(cfg.contract_status)) return 'api_not_contracted';
   if (!cfg.base_url || !cfg.orders_path || !cfg.api_key || !cfg.api_secret) return 'api_not_configured';

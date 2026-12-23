@@ -1,5 +1,5 @@
 // API-only sync verification: mock for every app, immediate sync on save,
-// 10-minute polling tick, generic webhooks, and no legacy import/pull routes.
+// 10-minute polling tick, generic webhooks, all six apps in mock, no legacy routes.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -7,9 +7,9 @@ import path from 'node:path';
 import assert from 'node:assert';
 import { startScheduler } from '../src/scheduler.js';
 
-const APPS = ['hungerstation', 'jahez', 'keeta', 'ninja', 'chefz'];
+const APPS = ['hungerstation', 'jahez', 'keeta', 'ninja', 'chefz', 'toyou'];
 
-// Polling tick: mock accounts for all five apps sync with no network.
+// Polling tick: mock accounts for all six apps sync with no network.
 {
   const data = { brands: [{ id: 'b1', tenant_id: null }], platform_accounts: [], orders: [], sync_jobs: [], users: [], licenses: [] };
   let n = 0;
@@ -26,10 +26,6 @@ const APPS = ['hungerstation', 'jahez', 'keeta', 'ninja', 'chefz'];
     brand_id: 'b1', platform: p, status: 'pending', contract_status: 'not_started',
     api_mode: 'mock', api_config: { mode: 'mock' }, vault_ref: '',
   });
-  store.insert('platform_accounts', {
-    brand_id: 'b1', platform: 'toyou', status: 'pending', contract_status: 'not_started',
-    api_mode: 'mock', api_config: { mode: 'mock' }, vault_ref: '',
-  });
   const sched = startScheduler(store, () => {});
   await sched.tick();
   sched.stop();
@@ -38,7 +34,6 @@ const APPS = ['hungerstation', 'jahez', 'keeta', 'ninja', 'chefz'];
     assert.equal(acc.status, 'active', p + ' polling active');
     assert.equal(data.orders.filter((o) => o.platform === p).length, 2, p + ' polling orders');
   }
-  assert.equal(data.orders.filter((o) => o.platform === 'toyou').length, 0, 'toyou never syncs');
 }
 
 // Server integration.
@@ -48,7 +43,7 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tahakkum-api-sync-'));
 const env = { ...process.env, PORT: String(PORT), DATA_DIR: dataDir,
   OWNER_EMAIL: 'owner@test.local', OWNER_PASSWORD: 'owner-test-password-123', MASTER_KEY: 'b'.repeat(64),
   HS_WEBHOOK_KEY: 'hs-key', JZ_WEBHOOK_KEY: 'jz-key', KT_WEBHOOK_KEY: 'kt-key',
-  NJ_WEBHOOK_KEY: 'nj-key', CZ_WEBHOOK_KEY: 'cz-key' };
+  NJ_WEBHOOK_KEY: 'nj-key', CZ_WEBHOOK_KEY: 'cz-key', TY_WEBHOOK_KEY: 'ty-key' };
 delete env.TURSO_URL; delete env.TURSO_TOKEN; delete env.OWNER_PASSWORD_RESET;
 const server = spawn('node', ['src/server.js'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = '';
@@ -101,7 +96,7 @@ try {
   assert.notEqual(live.json.verify.reason, 'api_not_contracted', 'live sync attempted immediately');
 
   // Generic webhook per app replaces mock orders with a real one.
-  const keys = { hungerstation: 'hs-key', jahez: 'jz-key', keeta: 'kt-key', ninja: 'nj-key', chefz: 'cz-key' };
+  const keys = { hungerstation: 'hs-key', jahez: 'jz-key', keeta: 'kt-key', ninja: 'nj-key', chefz: 'cz-key', toyou: 'ty-key' };
   for (const p of APPS) {
     const bad = await req('POST', '/api/webhooks/' + p, { headers: { 'x-api-key': 'wrong' },
       body: { order: { id: 'W-' + p, status: 'delivered', total: 77, merchant_id: 'm-' + p } } });
@@ -112,16 +107,9 @@ try {
     assert.equal(ok.json.action, 'created', p + ' webhook created');
   }
 
-  // Legacy import route is gone; ToYou stays unsynced even in mock mode.
+  // Legacy import route is gone.
   const imp = await req('GET', `/api/brands/${brandId}/import-orders`, { cookie: client.cookie });
   assert.equal(imp.status, 404, 'import route removed');
-  const ty = await req('POST', `/api/brands/${brandId}/platform-accounts`, { cookie: client.cookie,
-    body: { platform: 'toyou', merchant_id: 'm-toyou', mode: 'mock', contract_status: 'not_started' } });
-  assert.equal(ty.json.verify.ok, false, 'toyou mock blocked');
-  assert.equal(ty.json.verify.reason, 'sync_paused', 'toyou sync paused');
-  const tyHook = await req('POST', '/api/webhooks/toyou', { headers: { 'x-api-key': 'x' },
-    body: { order: { id: 'T1', status: 'delivered', total: 10 } } });
-  assert.equal(tyHook.status, 403, 'toyou webhook blocked');
   console.log('api-sync tests passed');
 } finally {
   server.kill('SIGTERM');

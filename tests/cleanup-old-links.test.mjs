@@ -12,7 +12,8 @@ function fakeStore(data) {
   };
 }
 
-assert.equal(isOldLink({ platform: 'toyou', contract_status: 'live', api_config: { mode: 'live' } }), true);
+assert.equal(isOldLink({ platform: 'toyou', contract_status: 'live', api_config: { mode: 'live' } }), false, 'contracted ToYou kept like others');
+assert.equal(isOldLink({ platform: 'toyou', contract_status: 'not_started', api_config: { mode: 'mock' } }), false, 'mock ToYou kept');
 assert.equal(isOldLink({ platform: 'jahez', username: 'old', status: 'active' }), true);
 assert.equal(isOldLink({ platform: 'jahez', contract_status: 'not_started', api_config: { mode: 'live' } }), true);
 assert.equal(isOldLink({ platform: 'jahez', contract_status: 'keys_received', api_config: { mode: 'live' } }), false);
@@ -51,10 +52,10 @@ const store = fakeStore({
 
 cleanupOldLinks(store);
 assert.deepEqual(store.data.platform_accounts.map((a) => a.id), ['a3']);
-assert.deepEqual(store.data.orders.map((o) => o.id), ['o3']);
-assert.deepEqual(store.data.order_items.map((i) => i.id), ['i3']);
+assert.deepEqual(store.data.orders.map((o) => o.id), ['o1', 'o3'], 'real ToYou orders kept');
+assert.deepEqual(store.data.order_items.map((i) => i.id), ['i1', 'i3']);
 assert.deepEqual(store.data.brands.map((b) => b.id), ['b1']);
-assert.deepEqual(store.data.brands[0].commission_rates, { jahez: 15 });
+assert.deepEqual(store.data.brands[0].commission_rates, { toyou: 20, jahez: 15 });
 assert.deepEqual(store.data.sync_jobs.map((j) => j.id), ['j2']);
 assert.equal(store.data.pull_requests.length, 0);
 assert.deepEqual(store.data.menu_items.map((m) => m.id), ['m1', 'm2'], 'manual menu kept');

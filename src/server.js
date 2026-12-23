@@ -515,7 +515,6 @@ const server = http.createServer(async (req, res) => {
         if (webhookMatch && req.method === 'POST' && webhookMatch[1] !== 'pos') {
             const platform = webhookMatch[1];
             if (!PLATFORMS.includes(platform)) return send(res, 404, { error: 'unknown_platform' });
-            if (API_PLATFORMS[platform].disabled) return send(res, 403, { error: 'sync_paused' });
             let payload;
             try { payload = await readBody(req); } catch { return send(res, 400, { error: 'bad_json' }); }
             const rawOrder = payload && (payload.order || payload.data || payload);
@@ -1012,7 +1011,7 @@ const server = http.createServer(async (req, res) => {
                 api_mode: a.api_config?.mode || a.api_mode || 'live',
                 api_config: { base_url: a.api_config?.base_url || '', orders_path: a.api_config?.orders_path || '', mode: a.api_config?.mode || a.api_mode || 'live' },
                 connector_supported: true,
-                api: API_PLATFORMS[a.platform] ? { auth: API_PLATFORMS[a.platform].auth, onboarding: API_PLATFORMS[a.platform].onboarding, disabled: !!API_PLATFORMS[a.platform].disabled } : null };
+                api: API_PLATFORMS[a.platform] ? { auth: API_PLATFORMS[a.platform].auth, onboarding: API_PLATFORMS[a.platform].onboarding, disabled: false } : null };
         };
         if (accMatch && req.method === 'GET') {
             return send(res, 200, { accounts: store.find('platform_accounts', (a) => a.brand_id === accMatch[1]).map(safeAccount), platforms: API_PLATFORMS, contract_statuses: CONTRACT_STATUSES });
@@ -1058,7 +1057,7 @@ const server = http.createServer(async (req, res) => {
             const def = API_PLATFORMS[platform];
             const hasKeys = (api_key && api_secret) || !!(acc && acc.vault_ref);
             const complete = hasKeys && (api_config.base_url || def.default_base_url) && (api_config.orders_path || def.default_orders_path);
-            if (mode === 'live' && !def.disabled && complete && ['not_started','in_negotiation','contracted'].includes(contract_status)) {
+            if (mode === 'live' && complete && ['not_started','in_negotiation','contracted'].includes(contract_status)) {
                 contract_status = 'keys_received';
             }
             const fields = { merchant_id, contract_status, api_mode: mode, api_config,
