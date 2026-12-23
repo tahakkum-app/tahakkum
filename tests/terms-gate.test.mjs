@@ -32,16 +32,26 @@ try {
         await new Promise((r) => setTimeout(r, 200));
         if (i === 49) throw new Error('server did not start: ' + log.slice(-500));
     }
-    // Login page carries the exact red client-only terms + checkbox; the
-    // login button is NOT disabled (owner signs in without agreeing).
+    // Client login page carries the exact red mandatory terms + checkbox.
     const page = await (await fetch(base + '/')).text();
-    assert.ok(page.includes('شروط الاستخدام'), 'terms title on login page');
+    assert.ok(page.includes('شروط الاستخدام'), 'terms title on client login page');
     assert.ok(page.includes('هذا الترخيص خاص بالمطعم/العميل المسمى في الحساب فقط. ممنوع إعادة بيع الحساب أو مشاركته أو نقله لطرف آخر، وممنوع استخدام تحكم لمطعم غير المرخص له. يحق لإدارة تحكم إيقاف الترخيص عند المخالفة أو انتهاء مدة الاشتراك.'), 'exact terms text');
+    assert.ok(page.includes('id="loginTerms"'), 'terms box on client login');
     assert.ok(page.includes('id="termsAgree"'), 'agreement checkbox');
     assert.ok(page.includes('تمت الموافقة على الشروط.'), 'agreement label');
     assert.ok(page.includes('#b71c1c'), 'terms in red');
-    assert.ok(page.includes('شروط الاستخدام (للعميل فقط)'), 'terms labelled clients only');
-    assert.ok(!page.includes('id="loginBtn" style="width:100%" disabled'), 'login button not blocked for owner');
+    assert.ok(page.includes('syncLoginBtn'), 'client login button locked until agreement');
+
+    // Separate owner login page: no terms box at all.
+    const ownerPageRes = await fetch(base + '/owner');
+    assert.equal(ownerPageRes.status, 200, 'owner login page loads');
+    const ownerPage = await ownerPageRes.text();
+    assert.ok(ownerPage.includes('دخول المالك'), 'owner login label');
+    assert.ok(ownerPage.includes('id="loginBtn"'), 'owner login form present');
+    assert.ok(!ownerPage.includes('id="loginTerms"'), 'no terms box on owner page');
+    assert.ok(!ownerPage.includes('id="termsAgree"'), 'no agreement checkbox on owner page');
+    assert.ok(!ownerPage.includes('login-terms-start'), 'terms block stripped server-side on owner page');
+    assert.equal((await fetch(base + '/owner/')).status, 200, 'owner page trailing slash');
 
     const owner = await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'owner-test-password-123' } });
     assert.equal(owner.status, 200, 'owner login without terms agreement');
