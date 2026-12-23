@@ -11,6 +11,7 @@ const base = `http://127.0.0.1:${PORT}`;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tahakkum-insights-'));
 const env = { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, OWNER_EMAIL: 'owner@test.local', OWNER_PASSWORD: 'owner-test-password-123', MASTER_KEY: 'a'.repeat(64) };
 delete env.TURSO_URL; delete env.TURSO_TOKEN; delete env.OWNER_PASSWORD_RESET;
+env.JZ_WEBHOOK_KEY='jz-test-key'; env.KT_WEBHOOK_KEY='kt-test-key';
 const server = spawn('node', ['src/server.js'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = '';
 server.stdout.on('data', (d) => { log += d; });
@@ -41,30 +42,34 @@ try {
     owner.cookie = client.cookie;
     const brands = await req('GET', '/api/brands', { cookie: owner.cookie });
     const brandId = brands.json.brands[0].id;
-    // Rates: toyou 20%, jahez 10% -> jahez higher margin.
-    await req('PATCH', `/api/brands/${brandId}/commission`, { cookie: owner.cookie, body: { platform: 'toyou', rate: 20 } });
-    await req('PATCH', `/api/brands/${brandId}/commission`, { cookie: owner.cookie, body: { platform: 'jahez', rate: 10 } });
-    // Import orders: toyou 3x100, jahez 1x100 (today).
-    const today = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
-    const csv = 'order_id,date,status,total\nT1,' + today + ',completed,100\nT2,' + today + ',completed,100\nT3,' + today + ',completed,100\n';
-    const imp = await req('POST', `/api/brands/${brandId}/import-orders?platform=toyou&filename=t.csv`, { cookie: owner.cookie, raw: csv });
-    assert.equal(imp.status, 200, 'import toyou: ' + JSON.stringify(imp.json));
-    const csv2 = 'order_id,date,status,total\nJ1,' + today + ',completed,100\nJ2,' + today + ',cancelled,50\n';
-    const imp2 = await req('POST', `/api/brands/${brandId}/import-orders?platform=jahez&filename=j.csv`, { cookie: owner.cookie, raw: csv2 });
-    assert.equal(imp2.status, 200, 'import jahez: ' + JSON.stringify(imp2.json));
-
+    // Rates: jahez 20%, keeta 10% -> keeta higher margin.
+    await req('PATCH', `/api/brands/${brandId}/commission`, { cookie: owner.cookie, body: { platform: 'jahez', rate: 20 } });
+    await req('PATCH', `/api/brands/${brandId}/commission`, { cookie: owner.cookie, body: { platform: 'keeta', rate: 10 } });
+    // Seed real orders through official webhooks: jahez 3x100, keeta 1x100 + cancelled.
+    for (const p of ['jahez', 'keeta']) {
+        await req('POST', `/api/brands/${brandId}/platform-accounts`, { cookie: owner.cookie,
+            body: { platform: p, merchant_id: 'm-' + p, mode: 'mock', contract_status: 'not_started' } });
+    }
+    const today = new Date().toISOString();
+    const hook = async (platform, key, order) => {
+        const r = await fetch(base + '/api/webhooks/' + platform, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key }, body: JSON.stringify({ order }) });
+        assert.equal(r.status, 200, platform + ' webhook ' + await r.text());
+    };
+    for (const id of ['J1','J2','J3']) await hook('jahez', 'jz-test-key', { id, status: 'delivered', total: 100, createdAt: today, merchant_id: 'm-jahez' });
+    await hook('keeta', 'kt-test-key', { id: 'K1', status: 'delivered', total: 100, createdAt: today, merchant_id: 'm-keeta' });
+    await hook('keeta', 'kt-test-key', { id: 'K2', status: 'cancelled', total: 50, createdAt: today, merchant_id: 'm-keeta' });
     const an = await req('GET', `/api/brands/${brandId}/analytics?days=7`, { cookie: owner.cookie });
     assert.equal(an.status, 200);
     const ins = an.json.insights;
     assert.ok(ins, 'insights present');
-    assert.equal(ins.top_orders_app.platform, 'toyou', 'top orders = toyou');
-    assert.equal(ins.top_profit_app.platform, 'toyou', 'top profit = toyou (240 > 90)');
+    assert.equal(ins.top_orders_app.platform, 'jahez', 'top orders = jahez');
+    assert.equal(ins.top_profit_app.platform, 'jahez', 'top profit = jahez (240 > 90)');
     assert.equal(ins.top_profit_app.net, 240);
-    assert.equal(ins.top_margin_app.platform, 'jahez', 'top margin = jahez 90%');
+    assert.equal(ins.top_margin_app.platform, 'keeta', 'top margin = keeta 90%');
     assert.equal(ins.top_margin_app.margin_pct, 90);
-    const jahez = ins.apps.find((a) => a.platform === 'jahez');
-    assert.equal(jahez.commission_amount, 10);
-    assert.equal(jahez.cancelled_gross, 50);
+    const keeta = ins.apps.find((a) => a.platform === 'keeta');
+    assert.equal(keeta.commission_amount, 10);
+    assert.equal(keeta.cancelled_gross, 50);
     assert.equal(ins.items_available, false, 'no invented items');
     assert.deepEqual(ins.best_sellers, []);
     console.log('analytics-insights: all assertions passed');
