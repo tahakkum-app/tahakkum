@@ -18,7 +18,16 @@ const MAX_CONSECUTIVE_FAILURES = 3;
 export function platformSyncPaused() { return false; }
 
 export function startScheduler(store, log = console.log) {
+    const inFlight = new Map();
     async function syncAccount(acc, { manual = false } = {}) {
+        // Manual sync + 10-minute tick for the same account must not run
+        // twice at once (duplicate jobs/orders/POS pushes).
+        if (inFlight.has(acc.id)) return inFlight.get(acc.id);
+        const run = syncAccountOnce(acc, { manual });
+        inFlight.set(acc.id, run);
+        try { return await run; } finally { inFlight.delete(acc.id); }
+    }
+    async function syncAccountOnce(acc, { manual = false } = {}) {
         const connector = await getConnector(acc.platform);
         const readSecret = async (a) => decryptSecret(a.vault_ref);
         const job = store.insert('sync_jobs', {
@@ -50,10 +59,14 @@ export function startScheduler(store, log = console.log) {
                 if (ex.length) {
                     store.update('orders', ex[0].id, { status: autoAcceptedStatus(o.status),
                         auto_accepted_at: ex[0].auto_accepted_at || (autoAcceptedStatus(o.status) === 'accepted' ? new Date().toISOString() : ex[0].auto_accepted_at),
-                        gross: o.gross || ex[0].gross,
+                        gross: o.gross || ex[0].gross, net: o.net ?? ex[0].net,
+                        commission_rate: o.commission_rate ?? ex[0].commission_rate,
+                        demo: false, source: ex[0].source || 'api_sync',
                         ...(o.customer_hash && !ex[0].customer_hash ? { customer_hash: o.customer_hash } : {}) });
                     const inv1 = applyOrderInventory(store, store.one('orders', (x) => x.id === ex[0].id), o.items);
                     await propagateInventoryAvailability(store, acc.brand_id, inv1.changes);
+                    const brand1 = store.one('brands', (b) => b.id === acc.brand_id);
+                    if (brand1) await pushOrderToPos(store, brand1, store.one('orders', (x) => x.id === ex[0].id)).catch(() => {});
                     continue;
                 }
                 const { items, ...orderRow } = o;

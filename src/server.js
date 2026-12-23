@@ -42,6 +42,8 @@ migrateAutoAccept(store);
 await store.flush();
 const scheduler = startScheduler(store);
 const passwordChanges = new Set();
+const loginAttempts = new Map();
+const sessionCookie = (req, token, maxAge) => `th_session=${token}; HttpOnly; Path=/; Max-Age=${maxAge}; SameSite=Lax${(req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https') ? '; Secure' : ''}`;
 
 function sameOrigin(req) {
     try {
@@ -51,10 +53,13 @@ function sameOrigin(req) {
 }
 
 function parseCookies(req) {
-    return Object.fromEntries((req.headers.cookie || '').split(';').filter(Boolean).map((c) => {
+    const out = {};
+    for (const c of String(req.headers.cookie || '').split(';')) {
         const i = c.indexOf('=');
-        return [c.slice(0, i).trim(), decodeURIComponent(c.slice(i + 1).trim())];
-    }));
+        if (i <= 0) continue;
+        try { out[c.slice(0, i).trim()] = decodeURIComponent(c.slice(i + 1).trim()); } catch { /* ignore malformed cookie */ }
+    }
+    return out;
 }
 
 function currentUser(req) {
@@ -156,6 +161,18 @@ async function sendPasswordResetEmail(req, user, token, expiresAt) {
     } catch { /* owner-visible fallback below still applies */ }
     return false;
 }
+function isPrivateApiUrl(raw) {
+    try {
+        const u = new URL(raw);
+        const h = u.hostname.toLowerCase();
+        if (h === 'localhost' || h.endsWith('.local') || h === '::1' || h === '[::1]') return true;
+        const m = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+        if (!m) return false;
+        const [a, b] = [Number(m[1]), Number(m[2])];
+        return a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31)
+            || (a === 192 && b === 168) || (a === 169 && b === 254);
+    } catch { return true; }
+}
 function brandTenantBlocked(brandId) {
     const b = store.one('brands', (x) => x.id === brandId);
     if (!b) return false;
@@ -170,10 +187,17 @@ function send(res, code, body, headers = {}) {
 }
 
 async function readBody(req) {
-    let raw = '';
-    for await (const chunk of req) raw += chunk;
-    if (raw.length > 1e6) throw new Error('body too large');
-    return raw ? JSON.parse(raw) : {};
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of req) {
+        size += chunk.length;
+        if (size > 1e6) throw Object.assign(new Error('body_too_large'), { status: 413, code: 'body_too_large' });
+        chunks.push(chunk);
+    }
+    const raw = Buffer.concat(chunks).toString('utf8');
+    if (!raw) return {};
+    try { return JSON.parse(raw); }
+    catch { throw Object.assign(new Error('bad_json'), { status: 400, code: 'bad_json' }); }
 }
 
 // Saudi time (UTC+3, no DST): all "today" / daily buckets use the Riyadh calendar day.
@@ -182,7 +206,20 @@ const dayKey = (t) => new Date(new Date(t).getTime() + RIYADH_MS).toISOString().
 // Single cancelled definition everywhere (dashboard + analytics): platforms
 // spell it both 'cancelled' and 'canceled'; exact-match checks counted the
 // latter as completed sales.
-const isCancelled = (o) => String(o.status || '').includes('cancel');
+const orderStatus = (o) => String(o?.status || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+const isCancelled = (o) => /(cancel|reject|refund|fail)/.test(orderStatus(o));
+// Only delivered/completed orders are sales. Accepted/preparing/ready are
+// active orders: visible in operations, never counted as completed revenue.
+const isCompleted = (o) => ['completed', 'delivered', 'taken'].includes(orderStatus(o));
+const isActiveOrder = (o) => !isCancelled(o) && !isCompleted(o);
+const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
+function commissionMath(gross, rate) {
+    if (rate === undefined || rate === null || rate === '') return { commission_pct: null, commission_amount: null, net: null };
+    const pct = Number(rate);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 100) return { commission_pct: null, commission_amount: null, net: null };
+    const commission_amount = money(gross * pct / 100);
+    return { commission_pct: pct, commission_amount, net: money(gross - commission_amount) };
+}
 
 function alertSettings(brand) {
     const saved = brand?.ops_config?.alerts || {};
@@ -217,15 +254,16 @@ function brandDashboard(brandId) {
     const weekKeys = [];
     for (let i = 6; i >= 0; i--) weekKeys.push(dayKey(nowMs - i * 86400000));
     const today = real.filter((o) => dayKey(o.placed_at) === todayKey);
-    const todayOk = today.filter((o) => !isCancelled(o));
+    const todayOk = today.filter(isCompleted);
+    const todayActive = today.filter(isActiveOrder);
     const todayCanc = today.filter(isCancelled);
-    const demoToday = demo.filter((o) => dayKey(o.placed_at) === todayKey && !isCancelled(o));
+    const demoToday = demo.filter((o) => dayKey(o.placed_at) === todayKey && isCompleted(o));
     const byPlatform = {};
     for (const p of PLATFORMS) {
         const po = todayOk.filter((o) => o.platform === p);
         const poCanc = todayCanc.filter((o) => o.platform === p);
         const demoPo = demoToday.filter((o) => o.platform === p);
-        const week = real.filter((o) => o.platform === p && !isCancelled(o) && weekKeys.includes(dayKey(o.placed_at)));
+        const week = real.filter((o) => o.platform === p && isCompleted(o) && weekKeys.includes(dayKey(o.placed_at)));
         const series = [];
         for (const key of weekKeys) {
             const thatDay = week.filter((o) => dayKey(o.placed_at) === key);
@@ -266,11 +304,8 @@ function brandDashboard(brandId) {
         const v = byPlatform[p];
         if (v.gross <= 0) continue;
         appsWithSales++;
-        const rate = rates[p];
-        if (rate !== undefined && rate !== null && rate !== '') {
-            net += v.gross * (1 - Number(rate) / 100);
-            netKnownApps++;
-        }
+        const cm = commissionMath(v.gross, rates[p]);
+        if (cm.net !== null) { net += cm.net; netKnownApps++; }
     }
     return {
         commission_rates: rates,
@@ -280,6 +315,7 @@ function brandDashboard(brandId) {
         net_partial: netKnownApps < appsWithSales,
         net_known_apps: netKnownApps,
         net_apps_with_sales: appsWithSales,
+        today_active: todayActive.length,
         today_cancelled: todayCanc.length,
         today_all: today.length,
         today_cancel_rate: today.length ? Math.round((todayCanc.length / today.length) * 10000) / 100 : 0,
@@ -295,6 +331,10 @@ function brandDashboard(brandId) {
         alert_settings: alertSettings(brand),
         order_alerts: orderAlerts(brandId, brand),
         inventory_alerts: lowStockAlerts(store, brandId),
+        pos_failed_orders: real.filter((o) => o.pos_status && !['sent', 'sent_mock'].includes(o.pos_status)
+            && !['accepted','preparing','ready','picked_up','delivered','completed'].includes(orderStatus(o)))
+            .sort((a, b) => String(b.placed_at).localeCompare(String(a.placed_at))).slice(0, 20)
+            .map((o) => ({ id: o.id, platform_order_id: o.platform_order_id, platform: o.platform, status: o.status, pos_status: o.pos_status, gross: o.gross, at: o.placed_at })),
         demo: demo.length > 0,
     };
 }
@@ -305,8 +345,9 @@ function brandDashboard(brandId) {
 function validateMenuItem(body) {
     const { name_ar, price, category_ar, description_ar, image_url, available } = body || {};
     if (!name_ar || !String(name_ar).trim()) return { error: 'name_required' };
+    if (String(name_ar).trim().length > 160) return { error: 'name_too_long' };
     const priceNum = Number(price);
-    if (price === '' || price === null || price === undefined || !Number.isFinite(priceNum) || priceNum < 0) return { error: 'bad_price' };
+    if (price === '' || price === null || price === undefined || !Number.isFinite(priceNum) || priceNum < 0 || priceNum > 1000000) return { error: 'bad_price' };
     const img = String(image_url || '').trim();
     if (img && !/^https?:\/\//i.test(img)) return { error: 'bad_image_url' };
     const stock = parseStockFields(body || {});
@@ -316,8 +357,8 @@ function validateMenuItem(body) {
         available: available !== false,
         ...(stock.patch.stock_quantity === 0 ? { available: false, stock_auto_unavailable: true } : {}),
         name_ar: String(name_ar).trim(), price: priceNum,
-        category_ar: String(category_ar || '').trim() || 'عام',
-        description_ar: String(description_ar || '').trim(),
+        category_ar: String(category_ar || '').trim().slice(0, 80) || 'عام',
+        description_ar: String(description_ar || '').trim().slice(0, 500),
         image_url: img,
         demo: false, source: 'tahakkum',
     } };
@@ -339,8 +380,9 @@ function brandAnalytics(brandId, days, platformFilter, statusFilter, search) {
     for (const p of PLATFORMS) {
         const po = all.filter((o) => o.platform === p);
         const demoPo = demoAll.filter((o) => o.platform === p);
-        const ok = po.filter((o) => !isCancelled(o));
+        const ok = po.filter(isCompleted);
         const canc = po.filter(isCancelled);
+        const active = po.filter(isActiveOrder);
         const acc = accounts.find((a) => a.platform === p);
         const rate = rates[p];
         const hasRate = rate !== undefined && rate !== null && rate !== '';
@@ -362,11 +404,11 @@ function brandAnalytics(brandId, days, platformFilter, statusFilter, search) {
             last_success_at: lastOk || null,
             sync_stale: staleHours !== null && staleHours > 48,
             sync_stale_hours: staleHours,
-            demo_orders: demoPo.filter((o) => !isCancelled(o)).length,
-            demo_gross: r2(demoPo.filter((o) => !isCancelled(o)).reduce((s2, o) => s2 + o.gross, 0)),
-            orders: ok.length, cancelled: canc.length, gross,
+            demo_orders: demoPo.filter(isCompleted).length,
+            demo_gross: r2(demoPo.filter(isCompleted).reduce((s2, o) => s2 + o.gross, 0)),
+            orders: ok.length, active: active.length, cancelled: canc.length, gross,
             cancelled_gross: r2(canc.reduce((s, o) => s + o.gross, 0)),
-            net: hasRate ? r2(gross * (1 - Number(rate) / 100)) : null, commission_pct: hasRate ? Number(rate) : null,
+            ...commissionMath(gross, rate),
             avg_order: ok.length ? r2(gross / ok.length) : 0,
             cancel_rate: po.length ? r2((canc.length / po.length) * 100) : 0,
             hours,
@@ -375,18 +417,18 @@ function brandAnalytics(brandId, days, platformFilter, statusFilter, search) {
     const series = keys.map((k) => {
         const row = { day: k, orders: 0, gross: 0 };
         for (const p of PLATFORMS) row[p] = 0;
-        for (const o of all) if (dayKey(o.placed_at) === k && !isCancelled(o)) { row.orders++; row.gross += o.gross; row[o.platform] += o.gross; }
+        for (const o of all) if (dayKey(o.placed_at) === k && isCompleted(o)) { row.orders++; row.gross += o.gross; row[o.platform] += o.gross; }
         row.gross = r2(row.gross);
         for (const p of PLATFORMS) row[p] = r2(row[p]);
         return row;
     });
-    const ok = all.filter((o) => !isCancelled(o));
+    const ok = all.filter(isCompleted);
     const gross = r2(ok.reduce((s, o) => s + o.gross, 0));
     // Previous equal-length period, for at-a-glance comparison.
     const prevKeys = [];
     for (let i = days * 2 - 1; i >= days; i--) prevKeys.push(dayKey(nowMs - i * 86400000));
     const prev = store.find('orders', (o) => o.brand_id === brandId && o.demo !== true && prevKeys.includes(dayKey(o.placed_at)));
-    const prevOk = prev.filter((o) => !isCancelled(o));
+    const prevOk = prev.filter(isCompleted);
     const prevGross = r2(prevOk.reduce((s2, o) => s2 + o.gross, 0));
     const pctChange = (cur, old) => old > 0 ? r2(((cur - old) / old) * 100) : null;
     const previous = {
@@ -407,11 +449,12 @@ function brandAnalytics(brandId, days, platformFilter, statusFilter, search) {
     let list = all.slice();
     if (platformFilter) list = list.filter((o) => o.platform === platformFilter);
     if (statusFilter === 'cancelled') list = list.filter(isCancelled);
-    else if (statusFilter === 'completed') list = list.filter((o) => !isCancelled(o));
+    else if (statusFilter === 'completed') list = list.filter(isCompleted);
+    else if (statusFilter === 'active') list = list.filter(isActiveOrder);
     if (search) { const q = String(search).toLowerCase(); list = list.filter((o) => String(o.platform_order_id || '').toLowerCase().includes(q) || String(o.platform || '').includes(q)); }
     list.sort((a, b) => String(b.placed_at).localeCompare(String(a.placed_at)));
     // Customers: anonymous counts only (hashed ids). New = first order we hold for this brand falls in the window.
-    const brandOrders = store.find('orders', (o) => o.brand_id === brandId && !isCancelled(o));
+    const brandOrders = store.find('orders', (o) => o.brand_id === brandId && o.demo !== true && isCompleted(o));
     const firstSeen = new Map();
     for (const o of brandOrders) {
         if (!o.customer_hash) continue;
@@ -428,7 +471,7 @@ function brandAnalytics(brandId, days, platformFilter, statusFilter, search) {
     const customers = {
         covered_orders: inWin.length, real_orders: realOrders,
         unique: custMap.size, new: newC, returning: retC, repeat_in_period: repeat,
-        history_note: 'العميل الجديد = أول طلب له ضمن البيانات المسحوبة (آخر 800 طلب من تويو).',
+        history_note: 'العميل الجديد = أول طلب مكتمل له ضمن البيانات المسحوبة في تحكم.',
         by_platform: Object.fromEntries(PLATFORMS.map((p) => {
             const set = new Set(inWin.filter((o) => o.platform === p).map((o) => o.customer_hash));
             return [p, set.size];
@@ -442,7 +485,7 @@ function brandAnalytics(brandId, days, platformFilter, statusFilter, search) {
     const share = (v, tot) => tot > 0 ? r2((v / tot) * 100) : 0;
     const apps = PLATFORMS.map((p) => {
         const v = per[p];
-        const commission = v.commission_pct === null ? null : r2(v.gross * v.commission_pct / 100);
+        const commission = v.commission_amount;
         return {
             platform: p, orders: v.orders, cancelled: v.cancelled, gross: v.gross,
             commission_pct: v.commission_pct, commission_amount: commission,
@@ -487,7 +530,7 @@ function brandAnalytics(brandId, days, platformFilter, statusFilter, search) {
     return {
         days, from: keys[0], to: keys[keys.length - 1], customers, previous, insights,
         totals: {
-            orders: ok.length, cancelled: all.length - ok.length, orders_all: all.length, gross,
+            orders: ok.length, active: all.filter(isActiveOrder).length, cancelled: all.filter(isCancelled).length, orders_all: all.length, gross,
             avg_order: ok.length ? r2(gross / ok.length) : 0,
             cancel_rate: all.length ? r2(((all.length - ok.length) / all.length) * 100) : 0,
             net: nets.some((n) => n !== null) ? r2(nets.reduce((s2, n) => s2 + (n || 0), 0)) : null,
@@ -495,9 +538,9 @@ function brandAnalytics(brandId, days, platformFilter, statusFilter, search) {
             net_known_apps: nets.filter((n) => n !== null).length,
         },
         demo_summary: {
-            orders: demoAll.filter((o) => !isCancelled(o)).length,
+            orders: demoAll.filter(isCompleted).length,
             cancelled: demoAll.filter(isCancelled).length,
-            gross: r2(demoAll.filter((o) => !isCancelled(o)).reduce((s2, o) => s2 + o.gross, 0)),
+            gross: r2(demoAll.filter(isCompleted).reduce((s2, o) => s2 + o.gross, 0)),
         },
         by_platform: per, series, hours, weekdays: wd, by_status: byStatus,
         orders_total: list.length,
@@ -519,17 +562,13 @@ function brandInvoices(brandId, fromKey, toKey) {
         .filter((o) => { const k = dayKey(o.placed_at); return k >= fromKey && k <= toKey; });
     const platforms = PLATFORMS.map((p) => {
         const po = orders.filter((o) => o.platform === p);
-        const ok = po.filter((o) => !isCancelled(o));
+        const ok = po.filter(isCompleted);
         const canc = po.filter(isCancelled);
+        const active = po.filter(isActiveOrder);
         const gross = r2(ok.reduce((s2, o) => s2 + o.gross, 0));
-        const rate = rates[p];
-        const hasRate = rate !== undefined && rate !== null && rate !== '';
-        const commission = hasRate ? r2(gross * Number(rate) / 100) : null;
         return {
-            platform: p, orders: ok.length, gross,
-            commission_pct: hasRate ? Number(rate) : null,
-            commission_amount: commission,
-            net: hasRate ? r2(gross - commission) : null,
+            platform: p, orders: ok.length, active: active.length, gross,
+            ...commissionMath(gross, rates[p]),
             cancelled: canc.length, cancelled_gross: r2(canc.reduce((s2, o) => s2 + o.gross, 0)),
         };
     });
@@ -540,6 +579,7 @@ function brandInvoices(brandId, fromKey, toKey) {
         from: fromKey, to: toKey, platforms,
         totals: {
             orders: platforms.reduce((s2, x) => s2 + x.orders, 0),
+            active: platforms.reduce((s2, x) => s2 + x.active, 0),
             gross: r2(platforms.reduce((s2, x) => s2 + x.gross, 0)),
             commission_amount: known.length ? r2(known.reduce((s2, x) => s2 + x.commission_amount, 0)) : null,
             net: known.length ? r2(known.reduce((s2, x) => s2 + x.net, 0)) : null,
@@ -556,8 +596,18 @@ const server = http.createServer(async (req, res) => {
     try {
         if (url.pathname === '/api/login' && req.method === 'POST') {
             const { email, password, terms_accepted } = await readBody(req);
-            const u = store.one('users', (x) => x.email === String(email || '').trim().toLowerCase());
-            if (!u || passwordChanges.has(u.id) || !verifyPassword(password || '', u.password_hash)) return send(res, 401, { error: 'invalid_credentials' });
+            const loginEmail = String(email || '').trim().toLowerCase().slice(0, 254);
+            const attemptKey = `${loginEmail}|${req.socket.remoteAddress || ''}`;
+            const nowMs = Date.now();
+            const recent = (loginAttempts.get(attemptKey) || []).filter((t) => nowMs - t < 15 * 60000);
+            if (recent.length >= 10) return send(res, 429, { error: 'too_many_login_attempts', message_ar: 'محاولات دخول كتير. استنى شوية وحاول تاني.' });
+            const u = store.one('users', (x) => x.email === loginEmail);
+            if (!u || passwordChanges.has(u.id) || !verifyPassword(password || '', u.password_hash)) {
+                recent.push(nowMs); loginAttempts.set(attemptKey, recent);
+                if (loginAttempts.size > 5000) loginAttempts.clear();
+                return send(res, 401, { error: 'invalid_credentials' });
+            }
+            loginAttempts.delete(attemptKey);
             const block = licenseBlock(u);
             if (block) return send(res, 403, licenseBlockedBody(block, licenseFor(u)));
             // Dynamic terms gate on the one login link: credentials are
@@ -584,12 +634,12 @@ const server = http.createServer(async (req, res) => {
             const token = randomToken();
             store.insert('sessions', { token, user_id: u.id, user_agent: String(req.headers['user-agent'] || '').slice(0, 200), expires_at: new Date(Date.now() + 30 * 86400000).toISOString() });
             await store.flush();
-            return send(res, 200, { ok: true, role: u.role }, { 'set-cookie': `th_session=${token}; HttpOnly; Path=/; Max-Age=${30 * 86400}; SameSite=Lax` });
+            return send(res, 200, { ok: true, role: u.role }, { 'set-cookie': sessionCookie(req, token, 30 * 86400) });
         }
         if (url.pathname === '/api/logout' && req.method === 'POST') {
             const token = parseCookies(req).th_session;
             if (token) { store.remove('sessions', (s) => s.token === token); await store.flush(); }
-            return send(res, 200, { ok: true }, { 'set-cookie': 'th_session=; HttpOnly; Path=/; Max-Age=0' });
+            return send(res, 200, { ok: true }, { 'set-cookie': sessionCookie(req, '', 0) });
         }
         // Forgot password (clients only). Always the same generic answer so
         // nobody can probe which emails have accounts. Email is sent when
@@ -653,7 +703,7 @@ const server = http.createServer(async (req, res) => {
             return send(res, 200, { ok: true, email: u.email,
                 message_ar: 'تم تعيين كلمة المرور الجديدة. سجّل دخولك بها الآن.',
                 message_en: 'Your new password is set. Sign in with it now.' },
-                { 'set-cookie': 'th_session=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax' });
+                { 'set-cookie': sessionCookie(req, '', 0) });
         }
         if (url.pathname === '/health') return send(res, 200, { ok: true, build: BUILD_VERSION, at: new Date().toISOString() });
         if (url.pathname === '/api/build-version') return send(res, 200, { build: BUILD_VERSION });
@@ -675,7 +725,11 @@ const server = http.createServer(async (req, res) => {
             const accounts = store.find('platform_accounts', (x) => x.platform === platform);
             const branchId = String(rawOrder.branch_id ?? rawOrder.branchId ?? rawOrder.branch ?? rawOrder.merchant_id ?? rawOrder.merchantId ?? '');
             let acc = null;
-            if (branchId) acc = accounts.find((x) => String(x.merchant_id || '') === branchId) || null;
+            if (branchId) {
+                const matches = accounts.filter((x) => String(x.merchant_id || '') === branchId);
+                if (matches.length > 1) return send(res, 409, { error: 'ambiguous_brand', hint: 'Merchant / Branch ID must be unique per brand for this platform' });
+                acc = matches[0] || null;
+            }
             if (!acc) {
                 const brandIds = [...new Set(accounts.map((x) => x.brand_id))];
                 if (brandIds.length === 1) acc = accounts.find((x) => x.brand_id === brandIds[0]);
@@ -734,7 +788,8 @@ const server = http.createServer(async (req, res) => {
             const got = String(req.headers['x-tahakkum-pos-key'] || '');
             let expected = process.env.POS_WEBHOOK_KEY || '';
             if (!expected && brand.pos_vault_ref) { try { expected = decryptSecret(brand.pos_vault_ref); } catch {} }
-            if (!expected || got !== expected) return send(res, 401, { error: 'invalid_pos_key' });
+            const gotBuf = Buffer.from(got), expBuf = Buffer.from(expected);
+            if (!expected || gotBuf.length !== expBuf.length || !crypto.timingSafeEqual(gotBuf, expBuf)) return send(res, 401, { error: 'invalid_pos_key' });
             if (brandTenantBlocked(brand.id)) return send(res, 403, { error: 'license_inactive' });
             const status = String(payload.status || '');
             if (!POS_STATUSES.includes(status)) return send(res, 400, { error: 'bad_status', statuses: POS_STATUSES });
@@ -755,7 +810,7 @@ const server = http.createServer(async (req, res) => {
             // client's agreement either way.
             const ownerPage = url.pathname === '/owner' || url.pathname === '/owner/';
             const file = path.join(PUBLIC_DIR, (url.pathname === '/' || ownerPage) ? 'index.html' : url.pathname);
-            if (file.startsWith(PUBLIC_DIR) && fs.existsSync(file) && fs.statSync(file).isFile()) {
+            if ((file === PUBLIC_DIR || file.startsWith(PUBLIC_DIR + path.sep)) && fs.existsSync(file) && fs.statSync(file).isFile()) {
                 let html = fs.readFileSync(file, 'utf8');
                 if (ownerPage) html = html.replace(/<!--login-terms-start-->[\s\S]*?<!--login-terms-end-->/, '');
                 html = html.split('__TAHAKKUM_BUILD__').join(BUILD_VERSION);
@@ -830,7 +885,7 @@ const server = http.createServer(async (req, res) => {
             } finally {
                 passwordChanges.delete(user.id);
             }
-            return send(res, 200, { ok: true }, { ...headers, 'set-cookie': 'th_session=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax' });
+            return send(res, 200, { ok: true }, { ...headers, 'set-cookie': sessionCookie(req, '', 0) });
         }
 
         if (url.pathname === '/api/me') {
@@ -859,7 +914,12 @@ const server = http.createServer(async (req, res) => {
         if (url.pathname === '/api/brands-compare' && req.method === 'GET') {
             const days = Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 7));
             const mine = store.find('brands', (b) => b.tenant_id === user.id);
-            const rows = mine.map((b) => {
+            const hasSelection = url.searchParams.has('brands');
+            const selectedIds = hasSelection
+                ? [...new Set(String(url.searchParams.get('brands') || '').split(',').map((x) => x.trim()).filter(Boolean))]
+                : mine.map((b) => b.id);
+            const selected = mine.filter((b) => selectedIds.includes(b.id));
+            const rows = selected.map((b) => {
                 const an = brandAnalytics(b.id, days, null, null, '');
                 const menu = store.find('menu_items', (m) => m.brand_id === b.id && m.demo !== true);
                 const offers = store.find('offers', (o) => o.brand_id === b.id && o.demo !== true);
@@ -881,10 +941,20 @@ const server = http.createServer(async (req, res) => {
             });
             const sum = (k) => Math.round(rows.reduce((acc, r) => acc + (r.totals[k] || 0), 0) * 100) / 100;
             const best = (k) => rows.slice().sort((a, b) => (b.totals[k] || 0) - (a.totals[k] || 0))[0] || null;
+            const worst = (k) => rows.slice().sort((a, b) => (a.totals[k] || 0) - (b.totals[k] || 0))[0] || null;
+            const knownNet = rows.filter((r) => r.totals.net !== null && r.totals.net !== undefined);
+            const totalOrders = sum('orders'), totalGross = sum('gross'), totalCancelled = sum('cancelled'), totalAll = sum('orders_all');
             return send(res, 200, { days, brands: rows,
-                totals: { brands: rows.length, orders: sum('orders'), cancelled: sum('cancelled'), gross: sum('gross') },
-                best_gross_brand: best('gross') ? { id: best('gross').id, name_ar: best('gross').name_ar, gross: best('gross').totals.gross } : null,
-                best_orders_brand: best('orders') ? { id: best('orders').id, name_ar: best('orders').name_ar, orders: best('orders').totals.orders } : null });
+                all_brands: mine.map((b) => ({ id: b.id, name_ar: b.name_ar, name_en: b.name_en || '' })),
+                selected_ids: rows.map((r) => r.id),
+                totals: { brands: rows.length, orders: totalOrders, active: sum('active'), cancelled: totalCancelled, orders_all: totalAll, gross: totalGross,
+                    avg_order: totalOrders ? money(totalGross / totalOrders) : 0,
+                    cancel_rate: totalAll ? money(totalCancelled / totalAll * 100) : 0,
+                    net: knownNet.length ? money(knownNet.reduce((acc, r) => acc + r.totals.net, 0)) : null,
+                    net_partial: rows.some((r) => r.totals.gross > 0 && (r.totals.net === null || r.totals.net_partial)) },
+                best_gross_brand: best('gross') && best('gross').totals.gross > 0 ? { id: best('gross').id, name_ar: best('gross').name_ar, gross: best('gross').totals.gross } : null,
+                worst_gross_brand: rows.length > 1 && worst('gross') ? { id: worst('gross').id, name_ar: worst('gross').name_ar, gross: worst('gross').totals.gross } : null,
+                best_orders_brand: best('orders') && best('orders').totals.orders > 0 ? { id: best('orders').id, name_ar: best('orders').name_ar, orders: best('orders').totals.orders } : null });
         }
 
         if (url.pathname === '/api/brands' && req.method === 'GET') {
@@ -1053,8 +1123,10 @@ const server = http.createServer(async (req, res) => {
         // owner is admin-only and owns no brands.
         if (url.pathname === '/api/brands' && req.method === 'POST') {
             if (user.role === 'owner') return send(res, 403, { error: 'owner_admin_only' });
-            const { name_ar, name_en } = await readBody(req);
-            if (!name_ar && !name_en) return send(res, 400, { error: 'name_required' });
+            const body = await readBody(req);
+            const name_ar = String(body.name_ar || '').trim().slice(0, 120);
+            const name_en = String(body.name_en || '').trim().slice(0, 120);
+            if (!name_ar && !name_en) return send(res, 400, { error: 'name_required', message_ar: 'اكتب اسم البراند.' });
             // No brand limit: any number of brands in one client account.
             const brand = store.insert('brands', {
                 key: 'brand_' + randomToken().slice(0, 8),
@@ -1155,7 +1227,7 @@ const server = http.createServer(async (req, res) => {
             if (rate === null || rate === '') delete rates[platform];
             else {
                 const n = Number(rate);
-                if (!Number.isFinite(n) || n < 0 || n > 100) return send(res, 400, { error: 'bad_rate' });
+                if (!Number.isFinite(n) || n < 0 || n > 100) return send(res, 400, { error: 'bad_rate', message_ar: 'النسبة لازم تكون رقم من 0 إلى 100.' });
                 rates[platform] = n;
             }
             store.update('brands', brand.id, { commission_rates: rates });
@@ -1180,6 +1252,17 @@ const server = http.createServer(async (req, res) => {
                 if (v.error) return send(res, 400, { error: v.error, index: i });
                 validated.push(v.fields);
             }
+            const normMenuName = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+            const existingNames = new Set(store.find('menu_items', (m) => m.brand_id === menuBulkMatch[1] && !m.platform && m.demo !== true)
+                .map((m) => `${normMenuName(m.category_ar)}|${normMenuName(m.name_ar)}`));
+            const seenNames = new Set();
+            const warnings = [];
+            validated.forEach((f, index) => {
+                const key = `${normMenuName(f.category_ar)}|${normMenuName(f.name_ar)}`;
+                if (seenNames.has(key)) warnings.push({ index, name_ar: f.name_ar, type: 'duplicate_in_batch', message_ar: 'منتج مكرر داخل نفس الدفعة' });
+                else if (existingNames.has(key)) warnings.push({ index, name_ar: f.name_ar, type: 'duplicate_existing', message_ar: 'منتج بنفس الاسم والتصنيف موجود أصلًا في المنيو' });
+                seenNames.add(key);
+            });
             const sendNow = body.send === true;
             const items = validated.map((fields) => store.insert('menu_items', {
                 ...fields, brand_id: menuBulkMatch[1], platform: null,
@@ -1195,7 +1278,7 @@ const server = http.createServer(async (req, res) => {
                 for (const item of items) store.update('menu_items', item.id, { platform_status: propagation, draft: !allReached });
             }
             await store.flush();
-            return send(res, 200, { items: items.map((i) => store.one('menu_items', (m) => m.id === i.id)), propagation, sent: sendNow });
+            return send(res, 200, { items: items.map((i) => store.one('menu_items', (m) => m.id === i.id)), propagation, sent: sendNow, warnings });
         }
 
         // One button: push every saved draft product to all apps at once
@@ -1233,9 +1316,14 @@ const server = http.createServer(async (req, res) => {
                 ...v.fields, brand_id: menuAddMatch[1], platform: platform || null, draft: false,
             });
             const propagation = await propagateToApps(store, menuAddMatch[1], 'menu', { item });
-            store.update('menu_items', item.id, { platform_status: propagation });
+            const allReached = Object.values(propagation).every((v) => v.ok);
+            store.update('menu_items', item.id, { platform_status: propagation, draft: !allReached });
             await store.flush();
-            return send(res, 200, { item: store.one('menu_items', (m) => m.id === item.id), propagation });
+            const duplicate = store.find('menu_items', (m) => m.brand_id === menuAddMatch[1] && m.id !== item.id && m.demo !== true
+                && String(m.name_ar || '').trim().toLowerCase() === item.name_ar.trim().toLowerCase()
+                && String(m.category_ar || 'عام') === item.category_ar).length > 0;
+            return send(res, 200, { item: store.one('menu_items', (m) => m.id === item.id), propagation,
+                warnings: duplicate ? [{ name_ar: item.name_ar, type: 'duplicate_existing', message_ar: 'منتج بنفس الاسم والتصنيف موجود أصلًا في المنيو' }] : [] });
         }
 
         const menuMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/menu\/([^/]+)$/);
@@ -1261,17 +1349,31 @@ const server = http.createServer(async (req, res) => {
             }
             store.update('menu_items', item.id, patch);
             const propagation = await propagateToApps(store, menuMatch[1], 'menu', { item: store.one('menu_items', (m) => m.id === item.id) });
-            store.update('menu_items', item.id, { platform_status: propagation });
+            store.update('menu_items', item.id, { platform_status: propagation, draft: !Object.values(propagation).every((v) => v.ok) });
             await store.flush();
             return send(res, 200, { item: store.one('menu_items', (m) => m.id === item.id), propagation });
+        }
+
+        if (menuMatch && req.method === 'DELETE') {
+            if (!canAccess(menuMatch[1])) return send(res, 403, { error: 'forbidden' });
+            const item = store.one('menu_items', (m) => m.id === menuMatch[2] && m.brand_id === menuMatch[1]);
+            if (!item) return send(res, 404, { error: 'not_found' });
+            const propagation = await propagateToApps(store, menuMatch[1], 'menu', { item: { ...item, available: false, deleted: true } });
+            store.remove('menu_items', (m) => m.id === item.id);
+            store.insert('audit_log', { actor: user.email, action: 'menu_item_deleted', brand_id: menuMatch[1], menu_item_id: item.id, propagation });
+            await store.flush();
+            return send(res, 200, { ok: true, propagation });
         }
 
         const offersMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/offers$/);
         if (offersMatch && !canAccess(offersMatch[1])) return send(res, 403, { error: 'forbidden' });
         if (offersMatch && req.method === 'POST') {
-            const { title_ar, discount_pct } = await readBody(req);
-            if (!title_ar) return send(res, 400, { error: 'title_required' });
-            const offer = store.insert('offers', { brand_id: offersMatch[1], title_ar, discount_pct: Number(discount_pct) || 0, active: true, demo: false, source: 'tahakkum' });
+            const body = await readBody(req);
+            const title_ar = String(body.title_ar || '').trim().slice(0, 160);
+            const discount = Number(body.discount_pct);
+            if (!title_ar) return send(res, 400, { error: 'title_required', message_ar: 'اكتب اسم العرض.' });
+            if (!Number.isFinite(discount) || discount < 0 || discount > 100) return send(res, 400, { error: 'bad_discount', message_ar: 'الخصم لازم يكون رقم من 0 إلى 100.' });
+            const offer = store.insert('offers', { brand_id: offersMatch[1], title_ar, discount_pct: discount, active: true, demo: false, source: 'tahakkum' });
             const propagation = await propagateToApps(store, offersMatch[1], 'offer', { offer });
             store.update('offers', offer.id, { platform_status: propagation });
             store.insert('audit_log', { actor: user.email, action: 'offer_created', brand_id: offersMatch[1], offer_id: offer.id, propagation });
@@ -1292,6 +1394,17 @@ const server = http.createServer(async (req, res) => {
         }
 
 
+
+        if (offerMatch && req.method === 'DELETE') {
+            if (!canAccess(offerMatch[1])) return send(res, 403, { error: 'forbidden' });
+            const offer = store.one('offers', (o) => o.id === offerMatch[2] && o.brand_id === offerMatch[1]);
+            if (!offer) return send(res, 404, { error: 'not_found' });
+            const propagation = await propagateToApps(store, offerMatch[1], 'offer', { offer: { ...offer, active: false, deleted: true } });
+            store.remove('offers', (o) => o.id === offer.id);
+            store.insert('audit_log', { actor: user.email, action: 'offer_deleted', brand_id: offerMatch[1], offer_id: offer.id, propagation });
+            await store.flush();
+            return send(res, 200, { ok: true, propagation });
+        }
 
         const opsMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/ops-config$/);
         if (opsMatch && !canAccess(opsMatch[1])) return send(res, 403, { error: 'forbidden' });
@@ -1330,7 +1443,12 @@ const server = http.createServer(async (req, res) => {
         if (posMatch && req.method === 'POST') {
             const body = await readBody(req);
             const base_url = String(body.base_url || '').trim().replace(/\/$/, '');
-            if (base_url && !/^https:\/\//i.test(base_url)) return send(res, 400, { error: 'pos_base_must_be_https' });
+            if (base_url && (!/^https:\/\//i.test(base_url) || (process.env.ALLOW_PRIVATE_API_URLS !== '1' && isPrivateApiUrl(base_url)))) return send(res, 400, { error: 'pos_base_must_be_https', message_ar: 'رابط الكاشير لازم يكون https:// عام، مش عنوان داخلي.' });
+            for (const key of ['orders_path', 'status_path']) {
+                const v = String(body[key] || '').trim();
+                if (v && (!v.startsWith('/') || v.startsWith('//') || /\s/.test(v))) return send(res, 400, { error: 'bad_pos_path', message_ar: 'مسار الكاشير لازم يبدأ بـ / وبدون مسافات.' });
+            }
+            if (body.enabled && body.mode !== 'mock' && !base_url) return send(res, 400, { error: 'pos_base_required', message_ar: 'فعّل الكاشير الرسمي بعد إدخال رابط الكاشير، أو اختر Mock للتجربة.' });
             const brand = store.one('brands', (b) => b.id === posMatch[1]);
             if (!brand) return send(res, 404, { error: 'not_found' });
             store.update('brands', brand.id, {
@@ -1403,20 +1521,35 @@ const server = http.createServer(async (req, res) => {
                 menu_path: String(body.menu_path || '').trim(),
                 offer_path: String(body.offer_path || '').trim(),
                 ops_path: String(body.ops_path || '').trim() };
-            if (api_config.base_url && !/^https:\/\//i.test(api_config.base_url)) return send(res, 400, { error: 'api_base_must_be_https' });
+            if (api_config.base_url && (!/^https:\/\//i.test(api_config.base_url) || (process.env.ALLOW_PRIVATE_API_URLS !== '1' && isPrivateApiUrl(api_config.base_url)))) return send(res, 400, { error: 'api_base_must_be_https', message_ar: 'رابط API لازم يكون https:// عام، مش عنوان داخلي.' });
+            for (const key of ['orders_path', 'menu_path', 'offer_path', 'ops_path']) {
+                const v = api_config[key];
+                if (v && (!v.startsWith('/') || v.startsWith('//') || /\s/.test(v))) return send(res, 400, { error: 'bad_api_path', message_ar: 'مسارات API لازم تبدأ بـ / وبدون مسافات.' });
+            }
             let acc = store.one('platform_accounts', (a) => a.brand_id === accMatch[1] && a.platform === platform);
+            // Merge secrets field-by-field: saving only a webhook secret (or
+            // only a new key) must never wipe the other saved credentials.
+            let savedSecret = {};
+            if (acc?.vault_ref) { try { savedSecret = JSON.parse(decryptSecret(acc.vault_ref)) || {}; } catch {} }
+            const mergedSecret = {
+                api_key: api_key || savedSecret.api_key || savedSecret.client_id || '',
+                api_secret: api_secret || savedSecret.api_secret || savedSecret.client_secret || '',
+                webhook_secret: webhook_secret || savedSecret.webhook_secret || '',
+            };
+            mergedSecret.client_id = mergedSecret.api_key;
+            mergedSecret.client_secret = mergedSecret.api_secret;
             // Entering complete live API keys is itself the keys-received
             // milestone: promote automatically so the immediate sync below
             // and the 10-minute polling both run without a second step.
             const def = API_PLATFORMS[platform];
-            const hasKeys = (api_key && api_secret) || !!(acc && acc.vault_ref);
+            const hasKeys = !!(mergedSecret.api_key && mergedSecret.api_secret);
             const complete = hasKeys && (api_config.base_url || def.default_base_url) && (api_config.orders_path || def.default_orders_path);
             if (mode === 'live' && complete && ['not_started','in_negotiation','contracted'].includes(contract_status)) {
                 contract_status = 'keys_received';
             }
             const fields = { merchant_id, contract_status, api_mode: mode, api_config,
                 status: 'pending', consecutive_failures: 0, last_error: null,
-                ...(api_key || api_secret || webhook_secret ? { vault_ref: encryptSecret(JSON.stringify({ api_key, api_secret, client_id: api_key, client_secret: api_secret, webhook_secret })) } : {}) };
+                ...(mergedSecret.api_key || mergedSecret.api_secret || mergedSecret.webhook_secret ? { vault_ref: encryptSecret(JSON.stringify(mergedSecret)) } : {}) };
             if (acc) { store.update('platform_accounts', acc.id, fields); acc = store.one('platform_accounts', (a) => a.id === acc.id); }
             else acc = store.insert('platform_accounts', { brand_id: accMatch[1], platform, vault_ref: fields.vault_ref || '', ...fields });
             store.insert('audit_log', { actor: user.email, action: 'api_config_stored', platform, account_id: acc.id, contract_status });
@@ -1433,7 +1566,9 @@ const server = http.createServer(async (req, res) => {
 
         return send(res, 404, { error: 'not_found' });
     } catch (e) {
-        return send(res, 500, { error: 'server_error', detail: String(e.message || e) });
+        if (e && e.status && e.code) return send(res, e.status, { error: e.code });
+        console.error('[tahakkum] request failed:', e && e.message ? e.message : e);
+        return send(res, 500, { error: 'server_error', message_ar: 'حصل خطأ داخلي. حاول مرة أخرى.' });
     }
 });
 

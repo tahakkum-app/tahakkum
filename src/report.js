@@ -22,7 +22,7 @@ async function ensureFont() {
     if (fs.existsSync(CACHED_FONT) && fs.statSync(CACHED_FONT).size > 100000) return CACHED_FONT;
     for (const url of FONT_URLS) {
         try {
-            const res = await fetch(url);
+            const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
             if (!res.ok) continue;
             const buf = Buffer.from(await res.arrayBuffer());
             if (buf.length < 100000 || buf.readUInt32BE(0) !== 0x00010000) continue;
@@ -96,12 +96,15 @@ export function weekSummary(store, brandId, range) {
         const p = o.platform;
         if (!byPlatform[p]) byPlatform[p] = { orders: 0, gross: 0, net: null, commission_pct: null, cancelled: 0, cancelled_gross: 0, demo: false };
         const slot = byPlatform[p];
-        if (o.status === 'cancelled') {
+        const st = String(o.status || '').toLowerCase();
+        if (/(cancel|reject|refund|fail)/.test(st)) {
             slot.cancelled += 1;
             slot.cancelled_gross += o.gross || 0;
-        } else {
+        } else if (['completed', 'delivered', 'taken'].includes(st)) {
             slot.orders += 1;
             slot.gross += o.gross || 0;
+        } else {
+            slot.active = (slot.active || 0) + 1;
         }
     }
     for (const [p, slot] of Object.entries(byPlatform)) {
@@ -110,10 +113,11 @@ export function weekSummary(store, brandId, range) {
         const rate = rates[p];
         if (rate !== undefined && rate !== null && rate !== '') {
             slot.commission_pct = Number(rate);
-            slot.net = Math.round(slot.gross * (1 - Number(rate) / 100) * 100) / 100;
+            slot.commission_amount = Math.round(slot.gross * Number(rate) / 100 * 100) / 100;
+            slot.net = Math.round((slot.gross - slot.commission_amount) * 100) / 100;
         }
     }
-    const ok = orders.filter((o) => o.status !== 'cancelled');
+    const ok = orders.filter((o) => ['completed', 'delivered', 'taken'].includes(String(o.status || '').toLowerCase()));
     const nets = Object.values(byPlatform).map((x) => x.net);
     const totals = {
         orders: ok.length,
@@ -121,15 +125,16 @@ export function weekSummary(store, brandId, range) {
         gross: Math.round(ok.reduce((s, o) => s + (o.gross || 0), 0) * 100) / 100,
         net: nets.some((n) => n !== null) ? Math.round(nets.reduce((s, n) => s + (n || 0), 0) * 100) / 100 : null,
         net_partial: Object.values(byPlatform).some((x) => x.gross > 0 && x.net === null),
-        cancelled: orders.filter((o) => o.status === 'cancelled').length,
-        cancelled_gross: Math.round(orders.filter((o) => o.status === 'cancelled').reduce((s, o) => s + (o.gross || 0), 0) * 100) / 100,
+        active: orders.filter((o) => !/(cancel|reject|refund|fail)/.test(String(o.status || '').toLowerCase()) && !['completed', 'delivered', 'taken'].includes(String(o.status || '').toLowerCase())).length,
+        cancelled: orders.filter((o) => /(cancel|reject|refund|fail)/.test(String(o.status || '').toLowerCase())).length,
+        cancelled_gross: Math.round(orders.filter((o) => /(cancel|reject|refund|fail)/.test(String(o.status || '').toLowerCase())).reduce((s, o) => s + (o.gross || 0), 0) * 100) / 100,
     };
     const demo = {
-        orders: demoOrders.filter((o) => o.status !== 'cancelled').length,
-        gross: Math.round(demoOrders.filter((o) => o.status !== 'cancelled').reduce((s, o) => s + (o.gross || 0), 0) * 100) / 100,
+        orders: demoOrders.filter((o) => ['completed', 'delivered', 'taken'].includes(String(o.status || '').toLowerCase())).length,
+        gross: Math.round(demoOrders.filter((o) => ['completed', 'delivered', 'taken'].includes(String(o.status || '').toLowerCase())).reduce((s, o) => s + (o.gross || 0), 0) * 100) / 100,
     };
     const cancelledRecent = orders
-        .filter((o) => o.status === 'cancelled')
+        .filter((o) => /(cancel|reject|refund|fail)/.test(String(o.status || '').toLowerCase()))
         .sort((a, b) => String(b.placed_at).localeCompare(String(a.placed_at)))
         .slice(0, 10)
         .map((o) => ({ id: o.platform_order_id, platform: o.platform, gross: o.gross, date: day(o.placed_at) }));
