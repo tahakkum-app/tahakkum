@@ -176,6 +176,25 @@ try {
   assert.equal(dashAfter.json.menu.length, menuCount, 'bad batch saved nothing');
   assert.equal((await req('POST', `/api/brands/${brandId}/menu/bulk`, { cookie: client.cookie, body: { items: [] } })).status, 400, 'empty bulk rejected');
 
+  // Bulk send before contracting: nothing reaches any app, so items must
+  // STAY draft (retryable after contracting), not be marked sent.
+  const brand2Id = brand2.json.brand.id;
+  const early = await req('POST', `/api/brands/${brand2Id}/menu/bulk`, { cookie: client.cookie,
+    body: { send: true, items: [ { name_ar: 'منتج بدري', price: 15 } ] } });
+  ok(early, 'bulk send uncontracted');
+  for (const p of APPS) assert.equal(early.json.propagation[p].ok, false, 'uncontracted ' + p);
+  assert.equal(early.json.items[0].draft, true, 'unreached item stays draft for retry');
+  for (const p of APPS) {
+    const r = await req('POST', `/api/brands/${brand2Id}/platform-accounts`, { cookie: client.cookie,
+      body: { platform: p, merchant_id: 'm2-' + p, mode: 'mock', contract_status: 'not_started' } });
+    ok(r, p + ' connect mock brand2');
+  }
+  const retry = await req('POST', `/api/brands/${brand2Id}/menu/push-all`, { cookie: client.cookie, body: {} });
+  ok(retry, 'push-all retry after contracting');
+  assert.equal(retry.json.items.length, 1, 'draft retried');
+  for (const p of APPS) assert.equal(retry.json.propagation[p].ok, true, 'retry -> ' + p);
+  assert.equal(retry.json.items[0].draft, false, 'draft cleared once all apps reached');
+
   // Ops settings propagate to all apps.
   ok(await req('GET', `/api/brands/${brandId}/ops-config`, { cookie: client.cookie }), 'get ops');
   const ops = await req('POST', `/api/brands/${brandId}/ops-config`, { cookie: client.cookie,
