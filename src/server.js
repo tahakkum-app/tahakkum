@@ -237,6 +237,30 @@ function brandDashboard(brandId) {
     };
 }
 
+
+// Validate one menu product body (single or bulk row). Returns {error} or
+// {fields} ready to insert (brand/platform/draft added by caller).
+function validateMenuItem(body) {
+    const { name_ar, price, category_ar, description_ar, image_url, available } = body || {};
+    if (!name_ar || !String(name_ar).trim()) return { error: 'name_required' };
+    const priceNum = Number(price);
+    if (price === '' || price === null || price === undefined || !Number.isFinite(priceNum) || priceNum < 0) return { error: 'bad_price' };
+    const img = String(image_url || '').trim();
+    if (img && !/^https?:\/\//i.test(img)) return { error: 'bad_image_url' };
+    const stock = parseStockFields(body || {});
+    if (stock.error) return { error: stock.error };
+    return { fields: {
+        stock_quantity: null, low_stock_threshold: 5, low_stock_alert_enabled: true, ...stock.patch,
+        available: available !== false,
+        ...(stock.patch.stock_quantity === 0 ? { available: false, stock_auto_unavailable: true } : {}),
+        name_ar: String(name_ar).trim(), price: priceNum,
+        category_ar: String(category_ar || '').trim() || 'عام',
+        description_ar: String(description_ar || '').trim(),
+        image_url: img,
+        demo: false, source: 'tahakkum',
+    } };
+}
+
 const r2 = (n) => Math.round(n * 100) / 100;
 // All-apps analytics for the dashboard / sales / operations / orders sections.
 function brandAnalytics(brandId, days, platformFilter, statusFilter, search) {
@@ -896,29 +920,61 @@ const server = http.createServer(async (req, res) => {
             return send(res, 200, { commission_rates: rates });
         }
 
+
+        // Bulk menu entry: enter ALL products, save as draft, or send the
+        // whole batch to every app in ONE push. All rows validated first:
+        // one bad row rejects the batch, nothing is saved.
+        const menuBulkMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/menu\/bulk$/);
+        if (menuBulkMatch && req.method === 'POST') {
+            if (!canAccess(menuBulkMatch[1])) return send(res, 403, { error: 'forbidden' });
+            const body = await readBody(req);
+            const rows = Array.isArray(body.items) ? body.items : [];
+            if (!rows.length) return send(res, 400, { error: 'items_required' });
+            if (rows.length > 200) return send(res, 400, { error: 'too_many_items' });
+            const validated = [];
+            for (let i = 0; i < rows.length; i++) {
+                const v = validateMenuItem(rows[i]);
+                if (v.error) return send(res, 400, { error: v.error, index: i });
+                validated.push(v.fields);
+            }
+            const sendNow = body.send === true;
+            const items = validated.map((fields) => store.insert('menu_items', {
+                ...fields, brand_id: menuBulkMatch[1], platform: null,
+                draft: !sendNow, platform_status: null,
+            }));
+            let propagation = null;
+            if (sendNow) {
+                propagation = await propagateToApps(store, menuBulkMatch[1], 'menu', { items, bulk: true });
+                for (const item of items) store.update('menu_items', item.id, { platform_status: propagation });
+            }
+            await store.flush();
+            return send(res, 200, { items: items.map((i) => store.one('menu_items', (m) => m.id === i.id)), propagation, sent: sendNow });
+        }
+
+        // One button: push every saved draft product to all apps at once
+        // (or, with {all:true}, re-push the whole shared menu).
+        const menuPushAllMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/menu\/push-all$/);
+        if (menuPushAllMatch && req.method === 'POST') {
+            if (!canAccess(menuPushAllMatch[1])) return send(res, 403, { error: 'forbidden' });
+            const body = await readBody(req).catch(() => ({}));
+            const items = store.find('menu_items', (m) => m.brand_id === menuPushAllMatch[1] && !m.platform && (body.all === true || m.draft === true));
+            if (!items.length) return send(res, 200, { items: [], propagation: null, sent: false });
+            const propagation = await propagateToApps(store, menuPushAllMatch[1], 'menu', { items, bulk: true });
+            for (const item of items) store.update('menu_items', item.id, { draft: false, platform_status: propagation });
+            await store.flush();
+            return send(res, 200, { items: items.map((i) => store.one('menu_items', (m) => m.id === i.id)), propagation, sent: true });
+        }
+
         const menuAddMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/menu$/);
         if (menuAddMatch && req.method === 'POST') {
             if (!canAccess(menuAddMatch[1])) return send(res, 403, { error: 'forbidden' });
             const body = await readBody(req);
-            const { name_ar, price, platform, category_ar, description_ar, image_url, available } = body;
-            // platform is optional: omitted/null = shared product for ALL apps.
-            if (!name_ar || !String(name_ar).trim()) return send(res, 400, { error: 'name_required' });
+            const { platform } = body;
             if (platform && !PLATFORMS.includes(platform)) return send(res, 400, { error: 'bad_platform', platforms: PLATFORMS });
-            const priceNum = Number(price);
-            if (!Number.isFinite(priceNum) || priceNum < 0) return send(res, 400, { error: 'bad_price' });
-            const img = String(image_url || '').trim();
-            if (img && !/^https?:\/\//i.test(img)) return send(res, 400, { error: 'bad_image_url' });
-            const stock = parseStockFields(body);
-            if (stock.error) return send(res, 400, { error: stock.error });
+            const v = validateMenuItem(body);
+            if (v.error) return send(res, 400, { error: v.error });
             const item = store.insert('menu_items', {
-                stock_quantity: null, low_stock_threshold: 5, low_stock_alert_enabled: true, ...stock.patch,
-                ...(stock.patch.stock_quantity === 0 ? { available: false, stock_auto_unavailable: true } : {}),
-                brand_id: menuAddMatch[1], platform: platform || null,
-                name_ar: String(name_ar).trim(), price: priceNum,
-                category_ar: String(category_ar || '').trim() || 'عام',
-                description_ar: String(description_ar || '').trim(),
-                image_url: img,
-                available: available !== false, demo: false, source: 'tahakkum',
+                ...v.fields, brand_id: menuAddMatch[1], platform: platform || null, draft: false,
             });
             const propagation = await propagateToApps(store, menuAddMatch[1], 'menu', { item });
             store.update('menu_items', item.id, { platform_status: propagation });

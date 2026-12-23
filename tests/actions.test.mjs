@@ -40,6 +40,9 @@ try {
   assert.equal(home.status, 200, 'dashboard page');
   assert.equal(home.text.includes('استيراد تقرير'), false, 'no import UI');
   assert.equal(home.text.includes('موقوف حاليًا بقرار المالك'), false, 'no ToYou stopped notice');
+  assert.ok(home.text.includes('إرسال الكل لكل التطبيقات'), 'bulk send-all button');
+  assert.ok(home.text.includes('حفظ مسودة'), 'bulk draft button');
+  assert.ok(home.text.includes('bulkAddRow'), 'add-row button');
 
   assert.equal((await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'wrong' } })).status, 401, 'bad login');
   const owner = await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'owner-test-password-123' } });
@@ -128,6 +131,50 @@ try {
   const badImg = await req('POST', `/api/brands/${brandId}/menu`, { cookie: client.cookie,
     body: { name_ar: 'x', price: 1, image_url: 'javascript:alert(1)' } });
   assert.equal(badImg.status, 400, 'bad image url rejected');
+
+  // Bulk entry: save ALL products as draft first (nothing sent), then one
+  // push-all sends every draft to all six apps at once.
+  const draft = await req('POST', `/api/brands/${brandId}/menu/bulk`, { cookie: client.cookie,
+    body: { send: false, items: [
+      { name_ar: 'شاورما دجاج', price: 22, category_ar: 'ساندويتش', stock_quantity: 40 },
+      { name_ar: 'بطاطس', price: 12, category_ar: 'جانبي' },
+      { name_ar: 'كولا', price: 6, category_ar: 'مشروبات' } ] } });
+  ok(draft, 'bulk save draft');
+  assert.equal(draft.json.items.length, 3);
+  assert.equal(draft.json.propagation, null, 'draft not sent');
+  for (const i of draft.json.items) { assert.equal(i.draft, true); assert.equal(i.platform, null); }
+  const pushAll = await req('POST', `/api/brands/${brandId}/menu/push-all`, { cookie: client.cookie, body: {} });
+  ok(pushAll, 'push all drafts');
+  assert.equal(pushAll.json.items.length, 3);
+  for (const p of APPS) assert.equal(pushAll.json.propagation[p].ok, true, 'push-all -> ' + p);
+  for (const i of pushAll.json.items) {
+    assert.equal(i.draft, false);
+    for (const p of APPS) assert.equal(i.platform_status[p].ok, true, 'item status ' + p);
+  }
+  const pushAgain = await req('POST', `/api/brands/${brandId}/menu/push-all`, { cookie: client.cookie, body: {} });
+  ok(pushAgain, 'push-all with no drafts');
+  assert.equal(pushAgain.json.items.length, 0, 'no drafts left');
+
+  // Bulk send directly: whole batch pushed in one call.
+  const bulkSend = await req('POST', `/api/brands/${brandId}/menu/bulk`, { cookie: client.cookie,
+    body: { send: true, items: [
+      { name_ar: 'بيتزا مارجريتا', price: 45, category_ar: 'بيتزا' },
+      { name_ar: 'سلطة سيزر', price: 28, category_ar: 'سلطات' } ] } });
+  ok(bulkSend, 'bulk send');
+  assert.equal(bulkSend.json.items.length, 2);
+  for (const p of APPS) assert.equal(bulkSend.json.propagation[p].ok, true, 'bulk send -> ' + p);
+  for (const i of bulkSend.json.items) assert.equal(i.draft, false);
+
+  // One bad row rejects the whole batch: nothing saved.
+  const dashBefore = await req('GET', `/api/brands/${brandId}/dashboard`, { cookie: client.cookie });
+  const menuCount = dashBefore.json.menu.length;
+  const badBulk = await req('POST', `/api/brands/${brandId}/menu/bulk`, { cookie: client.cookie,
+    body: { send: true, items: [ { name_ar: 'تمام', price: 10 }, { name_ar: '', price: 5 } ] } });
+  assert.equal(badBulk.status, 400, 'bad bulk row rejected');
+  assert.equal(badBulk.json.index, 1, 'bad row index reported');
+  const dashAfter = await req('GET', `/api/brands/${brandId}/dashboard`, { cookie: client.cookie });
+  assert.equal(dashAfter.json.menu.length, menuCount, 'bad batch saved nothing');
+  assert.equal((await req('POST', `/api/brands/${brandId}/menu/bulk`, { cookie: client.cookie, body: { items: [] } })).status, 400, 'empty bulk rejected');
 
   // Ops settings propagate to all apps.
   ok(await req('GET', `/api/brands/${brandId}/ops-config`, { cookie: client.cookie }), 'get ops');
