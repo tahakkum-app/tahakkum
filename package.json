@@ -3,14 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Tahakkum: unified delivery-apps management for restaurant brands",
+  "description": "Tahakkum: all delivery apps in one API-based dashboard",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "start": "node src/server.js",
     "seed": "node src/seed.js",
-    "test": "node tests/clients-licensing.test.mjs"
+    "test": "node tests/api-platforms.test.mjs && node tests/pos.test.mjs && node tests/sync-paused.test.mjs && node tests/clients-licensing.test.mjs && node tests/analytics-insights.test.mjs && node tests/import-orders.test.mjs"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",

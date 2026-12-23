@@ -182,11 +182,12 @@ try {
     // passwords never returned, cross-tenant access forbidden, update
     // replaces, unlink deletes credentials, stub apps are honest.
     const brand1 = b1.json.brands[0].id, brand2 = b2.json.brands[0].id;
-    const link1 = await req('POST', `/api/brands/${brand1}/platform-accounts`, { cookie: back2.cookie, body: { platform: 'keeta', username: 'rest1@keeta', password: 'keeta-secret-1' } });
+    const link1 = await req('POST', `/api/brands/${brand1}/platform-accounts`, { cookie: back2.cookie, body: { platform: 'keeta', merchant_id: 'rest1', api_key: 'keeta-key-1', api_secret: 'keeta-secret-1', contract_status: 'in_negotiation' } });
     assert.equal(link1.status, 200, 'client1 links keeta');
-    assert.equal(link1.json.account.connector_supported, false, 'keeta honestly not supported yet');
+    assert.equal(link1.json.account.connector_supported, true, 'keeta has API connector');
+    assert.equal(link1.json.verify.reason, 'api_not_contracted', 'uncontracted keeta does not sync');
     assert.ok(!JSON.stringify(link1.json).includes('keeta-secret-1'), 'password not returned on link');
-    const link2 = await req('POST', `/api/brands/${brand2}/platform-accounts`, { cookie: l2.cookie, body: { platform: 'keeta', username: 'rest2@keeta', password: 'keeta-secret-2' } });
+    const link2 = await req('POST', `/api/brands/${brand2}/platform-accounts`, { cookie: l2.cookie, body: { platform: 'keeta', merchant_id: 'rest2', api_key: 'keeta-key-2', api_secret: 'keeta-secret-2' } });
     assert.equal(link2.status, 200, 'client2 links keeta');
     const accs1 = await req('GET', `/api/brands/${brand1}/platform-accounts`, { cookie: back2.cookie });
     assert.equal(accs1.json.accounts.length, 1);

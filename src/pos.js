@@ -1,0 +1,36 @@
+// POS / cashier integration. Tahakkum receives delivery-app orders via API,
+// pushes each new order to the restaurant POS, and accepts status callbacks.
+// Live mode needs the POS vendor contract: base URL + API key + confirmed
+// paths. Mock mode records the push locally with no network call.
+import { decryptSecret } from './vault.js';
+
+export function posConfig(brand) {
+  const c = brand?.pos_config || {};
+  return { enabled: !!c.enabled, mode: c.mode === 'mock' ? 'mock' : 'live',
+    base_url: String(c.base_url || '').replace(/\/$/, ''),
+    orders_path: c.orders_path || '/orders', status_path: c.status_path || '/orders/{id}/status' };
+}
+export async function pushOrderToPos(store, brand, order, { fetchImpl = fetch } = {}) {
+  const cfg = posConfig(brand);
+  if (!cfg.enabled) return { ok: false, reason: 'pos_disabled' };
+  if (cfg.mode === 'mock') {
+    const pos_order_id = `POS-MOCK-${order.platform}-${order.platform_order_id}`;
+    store.update('orders', order.id, { pos_status: 'sent_mock', pos_order_id, pos_pushed_at: new Date().toISOString() });
+    return { ok: true, mock: true, pos_order_id };
+  }
+  if (!cfg.base_url || !brand.pos_vault_ref) return { ok: false, reason: 'pos_not_configured' };
+  try {
+    const apiKey = decryptSecret(brand.pos_vault_ref);
+    const res = await fetchImpl(cfg.base_url + cfg.orders_path, { method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({ source: 'tahakkum', platform: order.platform,
+        platform_order_id: order.platform_order_id, status: order.status,
+        gross: order.gross, net: order.net, placed_at: order.placed_at, items: order.items || [] }) });
+    if (!res.ok) { store.update('orders', order.id, { pos_status: `pos_http_${res.status}` }); return { ok: false, reason: `pos_http_${res.status}` }; }
+    const body = await res.json().catch(() => ({}));
+    const pos_order_id = String(body.id || body.order_id || body.pos_order_id || '');
+    store.update('orders', order.id, { pos_status: 'sent', pos_order_id, pos_pushed_at: new Date().toISOString() });
+    return { ok: true, pos_order_id };
+  } catch { store.update('orders', order.id, { pos_status: 'pos_unreachable' }); return { ok: false, reason: 'pos_unreachable' }; }
+}
+export const POS_STATUSES = ['accepted','preparing','ready','picked_up','delivered','cancelled','rejected'];
