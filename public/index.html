@@ -648,6 +648,9 @@ function apiForm(p, acc) {
       <div><label>API Secret / Client Secret</label><input id="p-${p}" type="password" autocomplete="off" dir="ltr" placeholder="لا يظهر بعد الحفظ"></div>
       <div><label>Base URL</label><input id="base-${p}" autocomplete="off" dir="ltr" value="${cfg.base_url || ''}" placeholder="https://..."></div>
       <div class="wide"><label>Orders Path</label><input id="path-${p}" autocomplete="off" dir="ltr" value="${cfg.orders_path || ''}" placeholder="/orders"></div>
+      <div><label>Menu Push Path (بوش المنيو)</label><input id="mpath-${p}" autocomplete="off" dir="ltr" value="${cfg.menu_path || ''}" placeholder="/menu"></div>
+      <div><label>Offer Push Path</label><input id="opath-${p}" autocomplete="off" dir="ltr" value="${cfg.offer_path || ''}" placeholder="/offers"></div>
+      <div><label>Ops Push Path</label><input id="opspath-${p}" autocomplete="off" dir="ltr" value="${cfg.ops_path || ''}" placeholder="/ops"></div>
       <div class="wide"><label>Webhook Secret (اختياري)</label><input id="wh-${p}" type="password" autocomplete="off" dir="ltr" placeholder="لا يظهر بعد الحفظ"></div>
       <div class="wide"><button class="small" data-p="${p}">حفظ إعدادات API</button></div>
     </div><div class="mut">المفاتيح تُحفظ مشفرة ولا تظهر بعد الحفظ. عند إدخال مفاتيح API كاملة تبدأ المزامنة فورًا ثم تلقائيًا كل 10 دقائق، ووضع Mock للتجربة بدون شبكة.</div>`;
@@ -906,7 +909,7 @@ async function connect(platform) {
     const body = { platform, merchant_id: $('u-' + platform).value.trim(),
       api_key: $('k-' + platform).value.trim(), api_secret: $('p-' + platform).value,
       contract_status: $('contract-' + platform).value, mode: $('mode-' + platform).value,
-      base_url: $('base-' + platform).value.trim(), orders_path: $('path-' + platform).value.trim(), webhook_secret: $('wh-' + platform).value };
+      base_url: $('base-' + platform).value.trim(), orders_path: $('path-' + platform).value.trim(), menu_path: $('mpath-' + platform).value.trim(), offer_path: $('opath-' + platform).value.trim(), ops_path: $('opspath-' + platform).value.trim(), webhook_secret: $('wh-' + platform).value };
     await api(`/api/brands/${currentBrand}/platform-accounts`, { method: 'POST', body: JSON.stringify(body) });
     selectBrand(currentBrand);
 }

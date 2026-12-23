@@ -11,6 +11,7 @@ import { PLATFORMS, API_PLATFORMS, CONTRACT_STATUSES, getConnector, normalizeOrd
 import { generateWeeklyReport, previousWeekRange } from './report.js';
 import { pushOrderToPos, posConfig, POS_STATUSES } from './pos.js';
 import { parseStockFields, inventoryState, lowStockAlerts, applyOrderInventory } from './inventory.js';
+import { propagateToApps, propagateInventoryAvailability } from './propagate.js';
 
 const DATA_DIR = process.env.DATA_DIR || new URL('../data', import.meta.url).pathname;
 const PORT = Number(process.env.PORT || 8080);
@@ -463,27 +464,6 @@ function brandInvoices(brandId, fromKey, toKey) {
     };
 }
 
-// Push a Tahakkum command (offer/menu/ops) to every app account of a brand.
-// Returns per-platform results; uncontracted apps report api_not_contracted
-// and make no network call, mock apps record a local success.
-async function propagateToApps(brandId, action, payload) {
-    const results = {};
-    for (const platform of PLATFORMS) {
-        const acc = store.one('platform_accounts', (a) => a.brand_id === brandId && a.platform === platform);
-        if (!acc) { results[platform] = { ok: false, reason: 'api_not_contracted' }; continue; }
-        const connector = await getConnector(platform);
-        const r = await connector.pushAction(acc, {
-            readSecret: async (a) => decryptSecret(a.vault_ref), action, payload,
-        }).catch(() => ({ ok: false, reason: 'connector_exception' }));
-        results[platform] = { ok: !!r.ok, ...(r.mock ? { mock: true } : {}), ...(r.ok ? {} : { reason: r.reason || 'unknown' }), at: new Date().toISOString() };
-        store.insert('sync_jobs', { brand_id: brandId, platform, platform_account_id: acc.id,
-            kind: 'command', type: action + '_push', status: r.ok ? 'done' : 'skipped',
-            error: r.ok ? null : (r.reason || 'unknown'),
-            started_at: new Date().toISOString(), finished_at: new Date().toISOString() });
-    }
-    return results;
-}
-
 const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const user = currentUser(req);
@@ -557,6 +537,7 @@ const server = http.createServer(async (req, res) => {
                 });
             }
             const inventory = applyOrderInventory(store, order, mapped.items);
+            await propagateInventoryAvailability(store, acc.brand_id, inventory.changes);
             order = store.one('orders', (o) => o.id === order.id);
             const brand = store.one('brands', (x) => x.id === acc.brand_id);
             if (brand) await pushOrderToPos(store, brand, order).catch(() => {});
@@ -588,7 +569,8 @@ const server = http.createServer(async (req, res) => {
                 (o.pos_order_id === String(payload.pos_order_id || '') || o.platform_order_id === String(payload.platform_order_id || '')));
             if (!order) return send(res, 404, { error: 'order_not_found' });
             store.update('orders', order.id, { pos_status: status, status: status === 'delivered' ? 'completed' : (status === 'rejected' ? 'cancelled' : status), pos_status_at: new Date().toISOString() });
-            applyOrderInventory(store, store.one('orders', (o) => o.id === order.id), []);
+            const posInventory = applyOrderInventory(store, store.one('orders', (o) => o.id === order.id), []);
+            await propagateInventoryAvailability(store, brand.id, posInventory.changes);
             await store.flush();
             return send(res, 200, { ok: true, order: order.platform_order_id, pos_status: status });
         }
@@ -938,7 +920,7 @@ const server = http.createServer(async (req, res) => {
                 image_url: img,
                 available: available !== false, demo: false, source: 'tahakkum',
             });
-            const propagation = await propagateToApps(menuAddMatch[1], 'menu', { item });
+            const propagation = await propagateToApps(store, menuAddMatch[1], 'menu', { item });
             store.update('menu_items', item.id, { platform_status: propagation });
             await store.flush();
             return send(res, 200, { item: store.one('menu_items', (m) => m.id === item.id), propagation });
@@ -966,7 +948,7 @@ const server = http.createServer(async (req, res) => {
                 if (patch.stock_quantity > 0 && item.stock_auto_unavailable && patch.available === undefined) { patch.available = true; patch.stock_auto_unavailable = false; }
             }
             store.update('menu_items', item.id, patch);
-            const propagation = await propagateToApps(menuMatch[1], 'menu', { item: store.one('menu_items', (m) => m.id === item.id) });
+            const propagation = await propagateToApps(store, menuMatch[1], 'menu', { item: store.one('menu_items', (m) => m.id === item.id) });
             store.update('menu_items', item.id, { platform_status: propagation });
             await store.flush();
             return send(res, 200, { item: store.one('menu_items', (m) => m.id === item.id), propagation });
@@ -978,7 +960,7 @@ const server = http.createServer(async (req, res) => {
             const { title_ar, discount_pct } = await readBody(req);
             if (!title_ar) return send(res, 400, { error: 'title_required' });
             const offer = store.insert('offers', { brand_id: offersMatch[1], title_ar, discount_pct: Number(discount_pct) || 0, active: true, demo: false, source: 'tahakkum' });
-            const propagation = await propagateToApps(offersMatch[1], 'offer', { offer });
+            const propagation = await propagateToApps(store, offersMatch[1], 'offer', { offer });
             store.update('offers', offer.id, { platform_status: propagation });
             store.insert('audit_log', { actor: user.email, action: 'offer_created', brand_id: offersMatch[1], offer_id: offer.id, propagation });
             await store.flush();
@@ -991,7 +973,7 @@ const server = http.createServer(async (req, res) => {
             const offer = store.one('offers', (o) => o.id === offerMatch[2] && o.brand_id === offerMatch[1]);
             if (!offer) return send(res, 404, { error: 'not_found' });
             store.update('offers', offer.id, { active: !!active });
-            const propagation = await propagateToApps(offerMatch[1], 'offer', { offer: store.one('offers', (o) => o.id === offer.id) });
+            const propagation = await propagateToApps(store, offerMatch[1], 'offer', { offer: store.one('offers', (o) => o.id === offer.id) });
             store.update('offers', offer.id, { platform_status: propagation });
             await store.flush();
             return send(res, 200, { offer: store.one('offers', (o) => o.id === offer.id), propagation });
@@ -1023,7 +1005,7 @@ const server = http.createServer(async (req, res) => {
                 menu_sync: 'menu_sync' in body ? body.menu_sync !== false : existingOps.menu_sync !== false,
                 alerts, updated_at: new Date().toISOString() } });
             const ops = store.one('brands',(b)=>b.id===opsMatch[1]).ops_config;
-            const propagation = await propagateToApps(opsMatch[1], 'ops', { ops });
+            const propagation = await propagateToApps(store, opsMatch[1], 'ops', { ops });
             await store.flush();
             return send(res, 200, { ops, propagation });
         }
@@ -1066,7 +1048,7 @@ const server = http.createServer(async (req, res) => {
             return { ...safe, merchant_id: a.merchant_id || '',
                 contract_status: CONTRACT_STATUSES.includes(a.contract_status) ? a.contract_status : 'not_started',
                 api_mode: a.api_config?.mode || a.api_mode || 'live',
-                api_config: { base_url: a.api_config?.base_url || '', orders_path: a.api_config?.orders_path || '', mode: a.api_config?.mode || a.api_mode || 'live' },
+                api_config: { base_url: a.api_config?.base_url || '', orders_path: a.api_config?.orders_path || '', menu_path: a.api_config?.menu_path || '', offer_path: a.api_config?.offer_path || '', ops_path: a.api_config?.ops_path || '', mode: a.api_config?.mode || a.api_mode || 'live' },
                 connector_supported: true,
                 api: API_PLATFORMS[a.platform] ? { auth: API_PLATFORMS[a.platform].auth, onboarding: API_PLATFORMS[a.platform].onboarding, disabled: false } : null };
         };
@@ -1105,7 +1087,10 @@ const server = http.createServer(async (req, res) => {
             const mode = body.mode === 'mock' ? 'mock' : 'live';
             const api_config = { mode, merchant_id,
                 base_url: String(body.base_url || '').trim().replace(/\/$/, ''),
-                orders_path: String(body.orders_path || '').trim() };
+                orders_path: String(body.orders_path || '').trim(),
+                menu_path: String(body.menu_path || '').trim(),
+                offer_path: String(body.offer_path || '').trim(),
+                ops_path: String(body.ops_path || '').trim() };
             if (api_config.base_url && !/^https:\/\//i.test(api_config.base_url)) return send(res, 400, { error: 'api_base_must_be_https' });
             let acc = store.one('platform_accounts', (a) => a.brand_id === accMatch[1] && a.platform === platform);
             // Entering complete live API keys is itself the keys-received
