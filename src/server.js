@@ -12,6 +12,7 @@ import { generateWeeklyReport, previousWeekRange } from './report.js';
 import { pushOrderToPos, posConfig, POS_STATUSES } from './pos.js';
 import { parseStockFields, inventoryState, lowStockAlerts, applyOrderInventory } from './inventory.js';
 import { propagateToApps, propagateInventoryAvailability } from './propagate.js';
+import { autoAcceptedStatus, enforceAutoAcceptOps, migrateAutoAccept } from './auto-accept.js';
 
 const DATA_DIR = process.env.DATA_DIR || new URL('../data', import.meta.url).pathname;
 const PORT = Number(process.env.PORT || 8080);
@@ -22,6 +23,8 @@ const store = new Store(DATA_DIR);
 await store.init();
 console.log('[tahakkum] store loaded');
 await seed(store, { quiet: true });
+// Acceptance is automatic only: migrate every brand/order still on manual.
+migrateAutoAccept(store);
 // Access rule: only the owner and merchant clients the owner created with
 // a license may use Tahakkum. There is no self-signup, and a merchant
 // login without a license is blocked (no automatic/grandfathered license).
@@ -539,13 +542,13 @@ const server = http.createServer(async (req, res) => {
             const existing = store.one('orders', (o) => o.brand_id === acc.brand_id && o.platform === platform && o.platform_order_id === mapped.platform_order_id);
             let order;
             if (existing) {
-                store.update('orders', existing.id, { status: mapped.status, gross: mapped.gross || existing.gross, net: mapped.net ?? existing.net, demo: false, source: 'api_webhook' });
+                store.update('orders', existing.id, { status: autoAcceptedStatus(mapped.status), auto_accepted_at: existing.auto_accepted_at || (autoAcceptedStatus(mapped.status) === 'accepted' ? new Date().toISOString() : existing.auto_accepted_at), gross: mapped.gross || existing.gross, net: mapped.net ?? existing.net, demo: false, source: 'api_webhook' });
                 order = store.one('orders', (o) => o.id === existing.id);
             } else {
                 order = store.insert('orders', {
                     brand_id: acc.brand_id, platform,
                     platform_order_id: mapped.platform_order_id,
-                    status: mapped.status || 'new', gross: mapped.gross || 0,
+                    status: autoAcceptedStatus(mapped.status), auto_accepted_at: autoAcceptedStatus(mapped.status) === 'accepted' ? new Date().toISOString() : undefined, gross: mapped.gross || 0,
                     commission_rate: mapped.commission_rate, net: mapped.net ?? null,
                     branch_name: mapped.branch_name,
                     placed_at: mapped.placed_at || new Date().toISOString(), demo: false, source: 'api_webhook',
@@ -989,7 +992,7 @@ const server = http.createServer(async (req, res) => {
             const item = store.one('menu_items', (m) => m.id === menuMatch[2] && m.brand_id === menuMatch[1]);
             if (!item) return send(res, 404, { error: 'not_found' });
             const patch = {};
-            if (body.available !== undefined) patch.available = !!body.available;
+            if (body.available !== undefined) { patch.available = !!body.available; patch.stock_auto_unavailable = false; } // manual 86 stop/resume
             if (body.name_ar !== undefined) { if (!String(body.name_ar).trim()) return send(res, 400, { error: 'name_required' }); patch.name_ar = String(body.name_ar).trim(); }
             if (body.price !== undefined) { const n = Number(body.price); if (!Number.isFinite(n) || n < 0) return send(res, 400, { error: 'bad_price' }); patch.price = n; }
             if (body.category_ar !== undefined) patch.category_ar = String(body.category_ar).trim() || 'عام';
@@ -1041,7 +1044,7 @@ const server = http.createServer(async (req, res) => {
         if (opsMatch && !canAccess(opsMatch[1])) return send(res, 403, { error: 'forbidden' });
         if (opsMatch && req.method === 'GET') {
             const brand = store.one('brands', (b) => b.id === opsMatch[1]);
-            return send(res, 200, { ops: { auto_accept:false, branch_open:true, menu_sync:true, ...(brand?.ops_config || {}), alerts: alertSettings(brand) } });
+            return send(res, 200, { ops: { branch_open:true, menu_sync:true, ...enforceAutoAcceptOps(brand?.ops_config), alerts: alertSettings(brand) } });
         }
         if (opsMatch && req.method === 'POST') {
             const body = await readBody(req);
@@ -1056,7 +1059,7 @@ const server = http.createServer(async (req, res) => {
                 }
             }
             store.update('brands', opsMatch[1], { ops_config: {
-                auto_accept: 'auto_accept' in body ? !!body.auto_accept : !!existingOps.auto_accept,
+                auto_accept: true, // automatic only; manual acceptance does not exist
                 branch_open: 'branch_open' in body ? body.branch_open !== false : existingOps.branch_open !== false,
                 menu_sync: 'menu_sync' in body ? body.menu_sync !== false : existingOps.menu_sync !== false,
                 alerts, updated_at: new Date().toISOString() } });

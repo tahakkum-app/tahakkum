@@ -12,7 +12,7 @@
   "scripts": {
     "seed": "node src/seed.js",
     "start": "node src/server.js",
-    "test": "node tests/cleanup-old-links.test.mjs && node tests/api-platforms.test.mjs && node tests/api-sync.test.mjs && node tests/actions.test.mjs && node tests/pos.test.mjs && node tests/sync-paused.test.mjs && node tests/clients-licensing.test.mjs && node tests/analytics-insights.test.mjs && node tests/inventory.test.mjs"
+    "test": "node tests/auto-accept.test.mjs && node tests/cleanup-old-links.test.mjs && node tests/api-platforms.test.mjs && node tests/api-sync.test.mjs && node tests/actions.test.mjs && node tests/pos.test.mjs && node tests/sync-paused.test.mjs && node tests/clients-licensing.test.mjs && node tests/analytics-insights.test.mjs && node tests/inventory.test.mjs"
   },
   "type": "module",
   "version": "1.0.0"

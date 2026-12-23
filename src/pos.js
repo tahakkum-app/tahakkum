@@ -3,6 +3,7 @@
 // Live mode needs the POS vendor contract: base URL + API key + confirmed
 // paths. Mock mode records the push locally with no network call.
 import { decryptSecret } from './vault.js';
+import { autoAcceptedStatus } from './auto-accept.js';
 
 export function posConfig(brand) {
   const c = brand?.pos_config || {};
@@ -11,6 +12,14 @@ export function posConfig(brand) {
     orders_path: c.orders_path || '/orders', status_path: c.status_path || '/orders/{id}/status' };
 }
 export async function pushOrderToPos(store, brand, order, { fetchImpl = fetch } = {}) {
+  // Acceptance is automatic only: the cashier always receives an accepted
+  // order, never one waiting for an employee to accept it.
+  const acceptedStatus = autoAcceptedStatus(order.status);
+  if (acceptedStatus !== order.status) {
+    const auto_accepted_at = order.auto_accepted_at || new Date().toISOString();
+    store.update('orders', order.id, { status: acceptedStatus, auto_accepted_at });
+    order = { ...order, status: acceptedStatus, auto_accepted_at };
+  }
   const cfg = posConfig(brand);
   if (!cfg.enabled) return { ok: false, reason: 'pos_disabled' };
   if (cfg.mode === 'mock') {
@@ -24,7 +33,7 @@ export async function pushOrderToPos(store, brand, order, { fetchImpl = fetch } 
     const res = await fetchImpl(cfg.base_url + cfg.orders_path, { method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({ source: 'tahakkum', platform: order.platform,
-        platform_order_id: order.platform_order_id, status: order.status,
+        platform_order_id: order.platform_order_id, status: order.status, auto_accept: true,
         gross: order.gross, net: order.net, placed_at: order.placed_at, items: order.items || [] }) });
     if (!res.ok) { store.update('orders', order.id, { pos_status: `pos_http_${res.status}` }); return { ok: false, reason: `pos_http_${res.status}` }; }
     const body = await res.json().catch(() => ({}));

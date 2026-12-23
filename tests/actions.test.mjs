@@ -43,6 +43,13 @@ try {
   assert.ok(home.text.includes('إرسال الكل لكل التطبيقات'), 'bulk send-all button');
   assert.ok(home.text.includes('حفظ مسودة'), 'bulk draft button');
   assert.ok(home.text.includes('bulkAddRow'), 'add-row button');
+  assert.equal(home.text.includes('id="opsAuto"'), false, 'no manual/auto acceptance selector');
+  assert.equal(home.text.includes('>يدوي<'), false, 'no manual acceptance option');
+  assert.ok(home.text.includes('تلقائي دائمًا'), 'automatic acceptance shown as fixed');
+  assert.ok(home.text.includes('id="ops86Item"'), '86 dropdown lists menu items');
+  assert.ok(home.text.includes('id="ops86Stop"'), '86 stop button');
+  assert.ok(home.text.includes('id="ops86Resume"'), '86 resume button');
+  assert.ok(home.text.includes('renderOps86(d.menu'), '86 dropdown populated from all menu items');
 
   assert.equal((await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'wrong' } })).status, 401, 'bad login');
   const owner = await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'owner-test-password-123' } });
@@ -128,6 +135,17 @@ try {
   assert.equal(sharedEdit.json.item.price, 20);
   assert.equal(sharedEdit.json.item.available, false);
   for (const p of APPS) assert.equal(sharedEdit.json.propagation[p].ok, true, 'shared edit -> ' + p);
+  // 86 control: resume then stop the chosen item across all apps.
+  const resume86 = await req('PATCH', `/api/brands/${brandId}/menu/${shared.json.item.id}`,
+    { cookie: client.cookie, body: { available: true } });
+  ok(resume86, '86 resume item');
+  assert.equal(resume86.json.item.available, true);
+  for (const p of APPS) assert.equal(resume86.json.propagation[p].ok, true, '86 resume -> ' + p);
+  const stop86 = await req('PATCH', `/api/brands/${brandId}/menu/${shared.json.item.id}`,
+    { cookie: client.cookie, body: { available: false } });
+  ok(stop86, '86 stop item');
+  assert.equal(stop86.json.item.available, false);
+  for (const p of APPS) assert.equal(stop86.json.propagation[p].ok, true, '86 stop -> ' + p);
   const badImg = await req('POST', `/api/brands/${brandId}/menu`, { cookie: client.cookie,
     body: { name_ar: 'x', price: 1, image_url: 'javascript:alert(1)' } });
   assert.equal(badImg.status, 400, 'bad image url rejected');
@@ -196,10 +214,13 @@ try {
   assert.equal(retry.json.items[0].draft, false, 'draft cleared once all apps reached');
 
   // Ops settings propagate to all apps.
-  ok(await req('GET', `/api/brands/${brandId}/ops-config`, { cookie: client.cookie }), 'get ops');
+  const opsGet = await req('GET', `/api/brands/${brandId}/ops-config`, { cookie: client.cookie });
+  ok(opsGet, 'get ops');
+  assert.equal(opsGet.json.ops.auto_accept, true, 'auto-accept is the only mode by default');
   const ops = await req('POST', `/api/brands/${brandId}/ops-config`, { cookie: client.cookie,
-    body: { auto_accept: true, branch_open: true, menu_sync: true } });
+    body: { auto_accept: false, branch_open: true, menu_sync: true } });
   ok(ops, 'save ops');
+  assert.equal(ops.json.ops.auto_accept, true, 'manual acceptance attempt forced back to automatic');
   for (const p of APPS) assert.equal(ops.json.propagation[p].ok, true, 'ops -> ' + p);
 
   // Commission, dashboard, analytics, invoices.
@@ -231,6 +252,12 @@ try {
   const push = await req('POST', `/api/brands/${brandId}/orders/A-jahez/push-pos`, { cookie: client.cookie, body: {} });
   ok(push, 'push pos');
   assert.equal(push.json.ok, true, 'pos mock push');
+  const newHook = await req('POST', '/api/webhooks/jahez', { headers: { 'x-api-key': 'jz-key' },
+    body: { order: { id: 'N-jahez', status: 'new', total: 55, merchant_id: 'm-jahez' } } });
+  ok(newHook, 'new-order webhook auto-accepted');
+  const dashAuto = await req('GET', `/api/brands/${brandId}/dashboard`, { cookie: client.cookie });
+  assert.equal(dashAuto.json.order_alerts.find((a) => a.id === 'N-jahez')?.status, 'accepted',
+    'incoming new order is accepted immediately, never waiting for staff');
   const posHook = await req('POST', '/api/webhooks/pos', { headers: { 'x-tahakkum-pos-key': 'pos-key' },
     body: { brand_id: brandId, platform_order_id: 'A-jahez', status: 'ready' } });
   ok(posHook, 'pos webhook');

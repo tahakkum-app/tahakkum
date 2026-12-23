@@ -239,10 +239,11 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
       <div id="anBody"><div class="mut">...جاري التحميل</div></div>
     </div>
     </section><section id="opsSection"><h2>مركز التشغيل الشامل</h2>
-<div class="card"><div class="mut">أفضل ما في بوابات الشركاء، مجمّعًا لكل التطبيقات: حالة الطلبات، متوسط السلة، الإلغاءات، التقييمات، توفر المنيو، ساعات العمل، الحملات، ومطابقة التحويلات. ما لا يصل بالـAPI يظهر «بانتظار التعاقد» ولا نخترع أرقامًا.</div><div class="api-form"><div><label>قبول الطلبات تلقائيًا</label><select id="opsAuto"><option value="0">يدوي</option><option value="1">تلقائي</option></select></div>
+<div class="card"><div class="mut">أفضل ما في بوابات الشركاء، مجمّعًا لكل التطبيقات: حالة الطلبات، متوسط السلة، الإلغاءات، التقييمات، توفر المنيو، ساعات العمل، الحملات، ومطابقة التحويلات. ما لا يصل بالـAPI يظهر «بانتظار التعاقد» ولا نخترع أرقامًا.</div><div class="api-form"><div><label>قبول الطلبات</label><div class="mut" id="opsAutoFixed">تلقائي دائمًا — كل طلب يُقبل فور وصوله</div></div>
 <div><label>حالة الفرع</label><select id="opsOpen"><option value="1">مفتوح</option><option value="0">مغلق مؤقتًا</option></select></div>
 <div><label>مزامنة المنيو المركزية</label><select id="opsMenu"><option value="1">مفعّلة</option><option value="0">موقوفة</option></select></div>
-<div><label>إيقاف صنف نافد 86</label><div class="mut">من توفر المنتج في بطاقة كل تطبيق</div></div>
+<div class="wide"><label>إيقاف صنف نافد 86 — اختر الصنف</label><select id="ops86Item"><option value="">لسه مفيش أصناف في المنيو</option></select>
+<div style="margin-top:8px"><button class="small off" id="ops86Stop">إيقاف الصنف في كل التطبيقات</button> <button class="small onb" id="ops86Resume">تشغيل الصنف في كل التطبيقات</button> <span class="mut" id="ops86Msg"></span></div></div>
 <div class="wide"><button class="small" id="opsSave">حفظ إعدادات التشغيل</button> <span class="mut" id="opsMsg"></span></div></div><div id="opsBody" style="margin-top:14px"></div></div>
 </section><section id="posSection"><h2>ربط الكاشير POS</h2>
 <div class="card"><div class="mut">تحكم يستقبل طلبات التطبيقات ويدفعها للكاشير، وحالة الطلب ترجع من الكاشير لتحكم. التفعيل الرسمي بعد تعاقد/وثائق شركة الكاشير، أو جرّب Mock الآن.</div>
@@ -648,11 +649,43 @@ function apiForm(p, acc) {
       <div class="wide"><button class="small" data-p="${p}">حفظ إعدادات API</button></div>
     </div><div class="mut">المفاتيح تُحفظ مشفرة ولا تظهر بعد الحفظ. عند إدخال مفاتيح API كاملة تبدأ المزامنة فورًا ثم تلقائيًا كل 10 دقائق، ووضع Mock للتجربة بدون شبكة.</div>`;
 }
-async function loadOps(){try{const r=await api(`/api/brands/${currentBrand}/ops-config`);$('opsAuto').value=r.ops.auto_accept?'1':'0';$('opsOpen').value=r.ops.branch_open===false?'0':'1';$('opsMenu').value=r.ops.menu_sync===false?'0':'1';}catch(e){}}
-document.addEventListener('click',async(e)=>{if(e.target.id!=='opsSave')return;await api(`/api/brands/${currentBrand}/ops-config`,{method:'POST',body:JSON.stringify({auto_accept:$('opsAuto').value==='1',branch_open:$('opsOpen').value==='1',menu_sync:$('opsMenu').value==='1'})});$('opsMsg').textContent='تم الحفظ — يُرسل للتطبيقات عبر API بعد التعاقد';});
+async function loadOps(){try{const r=await api(`/api/brands/${currentBrand}/ops-config`);$('opsOpen').value=r.ops.branch_open===false?'0':'1';$('opsMenu').value=r.ops.menu_sync===false?'0':'1';}catch(e){}}
+document.addEventListener('click',async(e)=>{if(e.target.id!=='opsSave')return;await api(`/api/brands/${currentBrand}/ops-config`,{method:'POST',body:JSON.stringify({auto_accept:true,branch_open:$('opsOpen').value==='1',menu_sync:$('opsMenu').value==='1'})});$('opsMsg').textContent='تم الحفظ — يُرسل للتطبيقات عبر API بعد التعاقد';});
+let ops86Items=[];
+function renderOps86(menu){
+  ops86Items=Array.isArray(menu)?menu:[];
+  const sel=$('ops86Item'); if(!sel) return;
+  const prev=sel.value;
+  sel.innerHTML=ops86Items.length?'':'<option value="">لسه مفيش أصناف في المنيو</option>';
+  for(const m of ops86Items){
+    const o=document.createElement('option'); o.value=m.id;
+    o.textContent=`${m.category_ar||'عام'} — ${m.name_ar} — ${m.available===false?'موقوف':'متاح'}`;
+    sel.appendChild(o);
+  }
+  if(ops86Items.some(m=>String(m.id)===String(prev))) sel.value=prev;
+  updateOps86Buttons();
+}
+function updateOps86Buttons(){
+  const m=ops86Items.find(x=>String(x.id)===String($('ops86Item')?.value));
+  if($('ops86Stop')) $('ops86Stop').disabled=!m||m.available===false;
+  if($('ops86Resume')) $('ops86Resume').disabled=!m||m.available!==false;
+}
+document.addEventListener('change',(e)=>{if(e.target.id==='ops86Item')updateOps86Buttons();});
+document.addEventListener('click',async(e)=>{
+  if(e.target.id!=='ops86Stop'&&e.target.id!=='ops86Resume')return;
+  const id=$('ops86Item').value; if(!id||!currentBrand)return;
+  const available=e.target.id==='ops86Resume';
+  e.target.disabled=true; $('ops86Msg').textContent=available?'جاري تشغيل الصنف في كل التطبيقات...':'جاري إيقاف الصنف في كل التطبيقات...';
+  const r=await api(`/api/brands/${currentBrand}/menu/${id}`,{method:'PATCH',body:JSON.stringify({available})});
+  if(r.error){$('ops86Msg').textContent='ما اتنفذش: '+r.error;updateOps86Buttons();return;}
+  const st=r.propagation?Object.entries(r.propagation).map(([p,v])=>`${PLATFORM_AR[p]||p}: ${v.ok?'وصل ✓':'بانتظار التعاقد'}`).join(' · '):'';
+  $('ops86Msg').textContent=(available?'تم تشغيل الصنف. ':'تم إيقاف الصنف (86). ')+st;
+  await selectBrand(currentBrand);
+});
 async function loadPos(){ try{ const r=await api(`/api/brands/${currentBrand}/pos-config`); $('posEnabled').value=r.pos.enabled?'1':'0'; $('posMode').value=r.pos.mode; $('posBase').value=r.pos.base_url||''; $('posOrdersPath').value=r.pos.orders_path||'/orders'; $('posStatusPath').value=r.pos.status_path||'/orders/{id}/status'; $('posMsg').textContent=r.has_key?'المفتاح محفوظ مشفرًا':''; }catch(e){} }
 document.addEventListener('click', async (e)=>{ if(e.target.id!=='posSave')return; await api(`/api/brands/${currentBrand}/pos-config`,{method:'POST',body:JSON.stringify({enabled:$('posEnabled').value==='1',mode:$('posMode').value,base_url:$('posBase').value.trim(),api_key:$('posKey').value,orders_path:$('posOrdersPath').value.trim(),status_path:$('posStatusPath').value.trim()})}); $('posKey').value=''; $('posMsg').textContent='تم الحفظ'; });
 function renderOps(d, accounts) {
+  renderOps86(d.menu || []);
   const byAcc = Object.fromEntries((accounts||[]).map(a=>[a.platform,a]));
   const rows = Object.entries(PLATFORM_AR).map(([p,ar])=>{
     const v=d.by_platform[p]||{}; const a=byAcc[p];

@@ -8,6 +8,7 @@ import { generateWeeklyReport, previousWeekRange } from './report.js';
 import { pushOrderToPos } from './pos.js';
 import { applyOrderInventory } from './inventory.js';
 import { propagateInventoryAvailability } from './propagate.js';
+import { autoAcceptedStatus } from './auto-accept.js';
 
 const ORDERS_INTERVAL_MS = 10 * 60 * 1000;   // orders every 10 minutes
 const MAX_CONSECUTIVE_FAILURES = 3;
@@ -47,14 +48,16 @@ export function startScheduler(store, log = console.log) {
             for (const o of result.orders) {
                 const ex = store.find('orders', (x) => x.brand_id === acc.brand_id && x.platform === acc.platform && x.platform_order_id === o.platform_order_id);
                 if (ex.length) {
-                    store.update('orders', ex[0].id, { status: o.status, gross: o.gross || ex[0].gross,
+                    store.update('orders', ex[0].id, { status: autoAcceptedStatus(o.status),
+                        auto_accepted_at: ex[0].auto_accepted_at || (autoAcceptedStatus(o.status) === 'accepted' ? new Date().toISOString() : ex[0].auto_accepted_at),
+                        gross: o.gross || ex[0].gross,
                         ...(o.customer_hash && !ex[0].customer_hash ? { customer_hash: o.customer_hash } : {}) });
                     const inv1 = applyOrderInventory(store, store.one('orders', (x) => x.id === ex[0].id), o.items);
                     await propagateInventoryAvailability(store, acc.brand_id, inv1.changes);
                     continue;
                 }
                 const { items, ...orderRow } = o;
-                const inserted = store.insert('orders', { ...orderRow, brand_id: acc.brand_id, platform: acc.platform });
+                const inserted = store.insert('orders', { ...orderRow, status: autoAcceptedStatus(orderRow.status), auto_accepted_at: autoAcceptedStatus(orderRow.status) === 'accepted' ? new Date().toISOString() : orderRow.auto_accepted_at, brand_id: acc.brand_id, platform: acc.platform });
                 const inv2 = applyOrderInventory(store, inserted, items);
                 await propagateInventoryAvailability(store, acc.brand_id, inv2.changes);
                 const brand = store.one('brands', (b) => b.id === acc.brand_id);
