@@ -22,23 +22,9 @@ const store = new Store(DATA_DIR);
 await store.init();
 console.log('[tahakkum] store loaded');
 await seed(store, { quiet: true });
-// Clients & licensing migration (2026-12-14): every merchant login is a
-// tenant with one license. Existing merchants are grandfathered as active
-// with no expiry so nobody loses access.
-// Owner is admin-only and owns no brands. Existing merchant logins are
-// grandfathered with a license below; no legacy archive is created.
-{
-    for (const m of store.find('users', (u) => u.role === 'merchant')) {
-        if (!store.one('licenses', (l) => l.tenant_id === m.id)) {
-            store.insert('licenses', {
-                tenant_id: m.id, restaurant_name: m.name || '', contact_name: m.name || '',
-                status: 'active', starts_at: new Date().toISOString(), expires_at: null,
-                max_brands: Math.max(1, store.find('brands', (b) => b.tenant_id === m.id).length),
-                notes: 'grandfathered existing client', terms_accepted_at: null,
-            });
-        }
-    }
-}
+// Access rule: only the owner and merchant clients the owner created with
+// a license may use Tahakkum. There is no self-signup, and a merchant
+// login without a license is blocked (no automatic/grandfathered license).
 await store.flush();
 const scheduler = startScheduler(store);
 const passwordChanges = new Set();
@@ -70,8 +56,9 @@ function licenseFor(user) {
     return store.one('licenses', (l) => l.tenant_id === user.id);
 }
 function licenseBlock(user) {
+    if (!user || user.role !== 'merchant') return null;
     const lic = licenseFor(user);
-    if (!lic) return null;
+    if (!lic) return 'license_missing';
     if (lic.status === 'suspended') return 'license_suspended';
     if (lic.expires_at && new Date(lic.expires_at) <= new Date()) return 'license_expired';
     return null;
@@ -81,10 +68,14 @@ function licenseBlockedBody(code, lic) {
         error: code,
         message_ar: code === 'license_expired'
             ? 'انتهى ترخيص حسابك في تحكم. تواصل معنا لتجديد الاشتراك واستعادة الدخول.'
-            : 'تم إيقاف ترخيص حسابك في تحكم مؤقتًا. تواصل معنا لمعرفة السبب وإعادة التفعيل.',
+            : code === 'license_missing'
+                ? 'حسابك غير مرخص في تحكم. الدخول متاح فقط للعملاء الذين أنشأ لهم المالك حسابًا وترخيصًا.'
+                : 'تم إيقاف ترخيص حسابك في تحكم مؤقتًا. تواصل معنا لمعرفة السبب وإعادة التفعيل.',
         message_en: code === 'license_expired'
             ? 'Your Tahakkum license has expired. Contact us to renew and restore access.'
-            : 'Your Tahakkum license is currently suspended. Contact us to reactivate it.',
+            : code === 'license_missing'
+                ? 'Your account is not licensed in Tahakkum. Access is only for clients the owner created with a license.'
+                : 'Your Tahakkum license is currently suspended. Contact us to reactivate it.',
         expires_at: lic ? lic.expires_at : null,
     };
 }
@@ -587,6 +578,7 @@ const server = http.createServer(async (req, res) => {
             let expected = process.env.POS_WEBHOOK_KEY || '';
             if (!expected && brand.pos_vault_ref) { try { expected = decryptSecret(brand.pos_vault_ref); } catch {} }
             if (!expected || got !== expected) return send(res, 401, { error: 'invalid_pos_key' });
+            if (brandTenantBlocked(brand.id)) return send(res, 403, { error: 'license_inactive' });
             const status = String(payload.status || '');
             if (!POS_STATUSES.includes(status)) return send(res, 400, { error: 'bad_status', statuses: POS_STATUSES });
             const order = store.one('orders', (o) => o.brand_id === brand.id &&
@@ -679,16 +671,19 @@ const server = http.createServer(async (req, res) => {
         if (url.pathname === '/api/admin/merchants' && req.method === 'POST' && user.role === 'owner') {
             const body = await readBody(req);
             const email = String(body.email || '').trim().toLowerCase();
-            if (!email || !/^[^\s@]+@[^\s@]+$/.test(email)) return send(res, 400, { error: 'valid_email_required' });
-            if (store.one('users', (u) => u.email === email)) return send(res, 409, { error: 'email_exists' });
+            const restaurant = String(body.restaurant_name || body.brand_ar || body.name || '').trim().slice(0, 120);
+            if (!restaurant) return send(res, 400, { error: 'restaurant_name_required', message_ar: 'اكتب اسم المطعم.' });
+            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(res, 400, { error: 'valid_email_required', message_ar: 'اكتب بريد دخول صحيح للعميل.' });
+            if (store.one('users', (u) => u.email === email)) return send(res, 409, { error: 'email_exists', message_ar: 'هذا البريد مستخدم من قبل. استخدم بريدًا آخر للعميل.' });
             let password = body.password ? String(body.password) : '';
             let generated = false;
             if (!password) { password = randomToken().replace(/[^a-zA-Z0-9]/g, '').slice(0, 14); generated = true; }
-            if (password.length < 8) return send(res, 400, { error: 'password_min8_required' });
+            if (password.length < 8) return send(res, 400, { error: 'password_min8_required', message_ar: 'كلمة المرور الأولية لازم تكون 8 أحرف أو أرقام على الأقل، أو اتركها فاضية وسيتم توليدها تلقائيًا.' });
             const days = body.license_days === undefined ? 365 : Number(body.license_days);
-            if (!Number.isFinite(days) || days < 1 || days > 3650) return send(res, 400, { error: 'bad_license_days' });
-            const maxBrands = Math.min(100, Math.max(1, Number(body.max_brands) || 1));
-            const restaurant = String(body.restaurant_name || body.brand_ar || body.name || '').trim().slice(0, 120);
+            if (!Number.isFinite(days) || days < 1 || days > 3650) return send(res, 400, { error: 'bad_license_days', message_ar: 'اختر مدة ترخيص صحيحة.' });
+            const maxBrandsRaw = body.max_brands === undefined ? 1 : Number(body.max_brands);
+            if (!Number.isInteger(maxBrandsRaw) || maxBrandsRaw < 1 || maxBrandsRaw > 100) return send(res, 400, { error: 'bad_max_brands', message_ar: 'عدد البراندات/الفروع لازم يكون من 1 إلى 100.' });
+            const maxBrands = maxBrandsRaw;
             const merchant = store.insert('users', { email, password_hash: hashPassword(password), role: 'merchant', name: String(body.contact_name || body.name || '').trim().slice(0, 120) });
             const license = store.insert('licenses', {
                 tenant_id: merchant.id, restaurant_name: restaurant,
@@ -766,7 +761,7 @@ const server = http.createServer(async (req, res) => {
             if (!merchant) return send(res, 404, { error: 'not_found' });
             const body = await readBody(req).catch(() => ({}));
             const password = body && body.password ? String(body.password) : randomToken().replace(/[^a-zA-Z0-9]/g, '').slice(0, 14);
-            if (password.length < 8) return send(res, 400, { error: 'password_min8_required' });
+            if (password.length < 8) return send(res, 400, { error: 'password_min8_required', message_ar: 'كلمة المرور لازم تكون 8 أحرف أو أرقام على الأقل.' });
             store.update('users', merchant.id, { password_hash: hashPassword(password) });
             store.remove('sessions', (x) => x.user_id === merchant.id);
             store.insert('audit_log', { actor: user.email, action: 'client_password_reset', merchant: merchant.email });

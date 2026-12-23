@@ -36,6 +36,17 @@ async function stopServer() {
     server.kill('SIGTERM');
     await exited;
 }
+// Pre-seed a merchant login with NO license: boot must not auto-license it,
+// and login must be blocked (only owner-created licensed clients get in).
+{
+    const { createClient } = await import('@libsql/client');
+    const { hashPassword } = await import('../src/vault.js');
+    const db = createClient({ url: `file:${path.join(dataDir, 'tahakkum.db')}` });
+    await db.execute('CREATE TABLE IF NOT EXISTS entities (collection TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (collection, id))');
+    const ghost = { id: 'usr_ghost_nolicense', email: 'ghost@test.local', password_hash: hashPassword('ghost-pass-123'), role: 'merchant', name: 'Ghost' };
+    await db.execute({ sql: 'INSERT INTO entities (collection, id, data) VALUES (?, ?, ?)', args: ['users', ghost.id, JSON.stringify(ghost)] });
+    db.close();
+}
 startServer();
 
 async function req(method, p, { cookie, body } = {}) {
@@ -56,6 +67,19 @@ async function login(email, password) {
 
 try {
     await waitForServer();
+    // Unauthenticated access is blocked everywhere; no self-signup route.
+    for (const p of ['/api/me', '/api/brands', '/api/admin/merchants']) {
+        const unauth = await req('GET', p);
+        assert.equal(unauth.status, 401, `unauthenticated GET ${p} blocked`);
+    }
+    for (const p of ['/api/register', '/api/signup', '/api/admin/merchants']) {
+        const signup = await req('POST', p, { body: { restaurant_name: 'Self', email: 'self@test.local', password: 'self-pass-123' } });
+        assert.ok([401, 404].includes(signup.status), `no self-signup via POST ${p}: ${signup.status}`);
+        assert.ok(!signup.json.merchant, 'self-signup created no client');
+    }
+    const ghostLogin = await login('ghost@test.local', 'ghost-pass-123');
+    assert.equal(ghostLogin.status, 403, 'merchant without license blocked at login');
+    assert.equal(ghostLogin.json.error, 'license_missing');
     const owner = await login('owner@test.local', 'owner-test-password-123');
     assert.equal(owner.status, 200, 'owner login');
     const ownerBrands = await req('GET', '/api/brands', { cookie: owner.cookie });
@@ -86,9 +110,49 @@ try {
     // Duplicate email rejected; non-owner cannot create clients.
     const dup = await req('POST', '/api/admin/merchants', { cookie: owner.cookie, body: { restaurant_name: 'X', email: 'client1@test.local' } });
     assert.equal(dup.status, 409, 'duplicate email');
+    assert.match(dup.json.message_ar || '', /مستخدم من قبل/, 'duplicate email Arabic message');
+
+    // Specific Arabic validation messages (regression: 6-digit initial
+    // password used to surface only a generic failure in the UI).
+    const shortPw = await req('POST', '/api/admin/merchants', { cookie: owner.cookie, body: {
+        restaurant_name: 'Test', contact_name: 'Manager', email: 'test-client@test.local',
+        password: '123456', license_days: 365, max_brands: 1,
+    }});
+    assert.equal(shortPw.status, 400, 'short initial password rejected');
+    assert.equal(shortPw.json.error, 'password_min8_required');
+    assert.match(shortPw.json.message_ar || '', /8/, 'short password message states the minimum');
+    const badEmail = await req('POST', '/api/admin/merchants', { cookie: owner.cookie, body: {
+        restaurant_name: 'Test', email: 'not-an-email', license_days: 365, max_brands: 1,
+    }});
+    assert.equal(badEmail.status, 400, 'invalid email rejected');
+    assert.equal(badEmail.json.error, 'valid_email_required');
+    assert.ok(badEmail.json.message_ar, 'invalid email Arabic message');
+    const noName = await req('POST', '/api/admin/merchants', { cookie: owner.cookie, body: {
+        email: 'noname@test.local', license_days: 365, max_brands: 1,
+    }});
+    assert.equal(noName.status, 400, 'missing restaurant name rejected');
+    assert.equal(noName.json.error, 'restaurant_name_required');
+
+    // The exact owner scenario with a valid password creates end-to-end:
+    // merchant + active 1-year license + first brand, and the client logs in.
+    const cTest = await req('POST', '/api/admin/merchants', { cookie: owner.cookie, body: {
+        restaurant_name: 'Test', contact_name: 'Manager', email: 'test-client@test.local',
+        password: 'test-pass-123', license_days: 365, max_brands: 1,
+    }});
+    assert.equal(cTest.status, 200, 'create Test client: ' + JSON.stringify(cTest.json));
+    assert.equal(cTest.json.license.state, 'active');
+    assert.equal(cTest.json.license.max_brands, 1);
+    assert.equal(cTest.json.brand.name_ar, 'Test');
+    const lTest = await login('test-client@test.local', 'test-pass-123');
+    assert.equal(lTest.status, 200, 'Test client login');
 
     const l1 = await login('client1@test.local', 'client-one-pass');
     assert.equal(l1.status, 200, 'client1 login');
+    const merchantCreate = await req('POST', '/api/admin/merchants', { cookie: l1.cookie, body: {
+        restaurant_name: 'Sneaky', email: 'sneaky@test.local', password: 'sneaky-pass-123',
+    }});
+    assert.ok([403, 404].includes(merchantCreate.status), 'merchant cannot create clients');
+    assert.ok(!merchantCreate.json.merchant, 'merchant-created client not created');
     const l2 = await login('client2@test.local', c2.json.generated_password);
     assert.equal(l2.status, 200, 'client2 login with generated password');
 
@@ -152,8 +216,10 @@ try {
     // Owner buyer list shows both purchasers with license state/expiry,
     // owner still has no brands.
     const list = await req('GET', '/api/admin/merchants', { cookie: owner.cookie });
-    const buyers = list.json.merchants.filter((m) => !m.internal_archive);
-    assert.equal(buyers.length, 2, 'two buying restaurants listed');
+    const buyers = list.json.merchants.filter((m) => !m.internal_archive && m.license);
+    assert.equal(buyers.length, 3, 'three buying restaurants listed');
+    const ghostListed = list.json.merchants.find((m) => m.email === 'ghost@test.local');
+    assert.ok(ghostListed && !ghostListed.license, 'unlicensed login visible to owner with no license');
     assert.ok(buyers.every((m) => m.license && m.license.state && 'expires_at' in m.license && m.brands.length === 1));
     assert.ok(buyers.some((m) => m.license.restaurant_name === 'مطعم العميل الأول'), 'buyer restaurant name listed');
     assert.equal(list.json.merchants.some((m) => m.internal_archive), false, 'no legacy archive');
