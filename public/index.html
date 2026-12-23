@@ -172,7 +172,15 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
       <label>البريد الإلكتروني أو اسم المستخدم</label><input id="loginEmail" autocomplete="username">
       <label>كلمة المرور</label><div class="passwrap"><input id="loginPass" type="password" autocomplete="current-password"><button type="button" id="showPass" aria-label="إظهار كلمة المرور">إظهار</button></div>
       <div class="mut" style="margin-top:6px">نسيت كلمة المرور؟ لا توجد استعادة بالبريد حاليا؛ تواصل مع مالك الحساب لإعادة تعيينها.</div>
-      <div style="margin-top:14px"><button id="loginBtn" style="width:100%">دخول</button></div>
+      <div id="loginTerms" style="margin-top:16px;border:2px solid #c62828;border-radius:10px;padding:14px;background:#fff5f5;color:#b71c1c;font-weight:800;font-size:17px;line-height:1.9;font-family:'Segoe UI',Tahoma,Arial,sans-serif">
+        <div style="font-size:20px;font-weight:900;text-decoration:underline">شروط الاستخدام</div>
+        <div>هذا الترخيص خاص بالمطعم/العميل المسمى في الحساب فقط. ممنوع إعادة بيع الحساب أو مشاركته أو نقله لطرف آخر، وممنوع استخدام تحكم لمطعم غير المرخص له. يحق لإدارة تحكم إيقاف الترخيص عند المخالفة أو انتهاء مدة الاشتراك.</div>
+        <label style="display:flex;align-items:center;gap:10px;margin-top:10px;cursor:pointer;color:#b71c1c;font-weight:900;font-size:18px">
+          <input type="checkbox" id="termsAgree" style="width:24px;height:24px;accent-color:#c62828">
+          <span>تمت الموافقة على الشروط.</span>
+        </label>
+      </div>
+      <div style="margin-top:14px"><button id="loginBtn" style="width:100%" disabled>دخول</button></div>
       <p id="passwordChanged" class="hidden" role="status">تم تغيير كلمة المرور. سجّل دخولك بكلمة المرور الجديدة.</p>
       <div class="err hidden" id="loginErr">بيانات الدخول غير صحيحة.</div>
     </div>
@@ -336,16 +344,21 @@ async function api(path, opts = {}) {
     if (r.status === 401) { showLogin(); throw new Error('auth'); }
     return r.json();
 }
-function showLogin() { $('loginView').classList.remove('hidden'); $('appView').classList.add('hidden'); }
+function showLogin() { $('loginView').classList.remove('hidden'); $('appView').classList.add('hidden'); const t = $('termsAgree'); if (t) { t.checked = false; $('loginBtn').disabled = true; } }
 function showApp() { $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); }
 
+$('termsAgree').onchange = () => { $('loginBtn').disabled = !$('termsAgree').checked; };
 $('loginBtn').onclick = async () => {
     $('loginErr').classList.add('hidden');
+    if (!$('termsAgree').checked) {
+        $('loginErr').textContent = 'لازم توافق على شروط الاستخدام قبل الدخول.';
+        return $('loginErr').classList.remove('hidden');
+    }
     const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email: $('loginEmail').value.trim().toLowerCase(), password: $('loginPass').value }) });
+        body: JSON.stringify({ email: $('loginEmail').value.trim().toLowerCase(), password: $('loginPass').value, terms_accepted: $('termsAgree').checked }) });
     if (!r.ok) {
         let msg = 'بيانات الدخول غير صحيحة.';
-        try { const e = await r.json(); if (e.error === 'license_expired' || e.error === 'license_suspended') msg = lang === 'en' ? e.message_en : e.message_ar; } catch {}
+        try { const e = await r.json(); if (e.error === 'license_expired' || e.error === 'license_suspended' || e.error === 'terms_not_accepted') msg = lang === 'en' ? e.message_en : e.message_ar; } catch {}
         $('loginErr').textContent = msg;
         return $('loginErr').classList.remove('hidden');
     }

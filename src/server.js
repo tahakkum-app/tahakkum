@@ -487,13 +487,31 @@ const server = http.createServer(async (req, res) => {
     const user = currentUser(req);
     try {
         if (url.pathname === '/api/login' && req.method === 'POST') {
-            const { email, password } = await readBody(req);
+            const { email, password, terms_accepted } = await readBody(req);
             const u = store.one('users', (x) => x.email === String(email || '').toLowerCase());
             if (!u || passwordChanges.has(u.id) || !verifyPassword(password || '', u.password_hash)) return send(res, 401, { error: 'invalid_credentials' });
             const block = licenseBlock(u);
             if (block) return send(res, 403, licenseBlockedBody(block, licenseFor(u)));
+            // Terms gate: a client must agree on the login page before any
+            // session is created; without agreement nothing opens.
+            if (u.role === 'merchant' && terms_accepted !== true) {
+                return send(res, 403, { error: 'terms_not_accepted',
+                    message_ar: 'لازم توافق على شروط الاستخدام قبل الدخول.',
+                    message_en: 'You must agree to the terms of use before signing in.' });
+            }
+            if (u.role === 'merchant') {
+                const lic = licenseFor(u);
+                if (lic) {
+                    store.update('licenses', lic.id, { terms_accepted_at: new Date().toISOString() });
+                    store.insert('audit_log', { actor: u.email, action: 'terms_accepted', tenant_id: u.id });
+                }
+                // Anti-sharing: one active session per client account. A new
+                // login (another device/person) immediately invalidates every
+                // earlier session, so the account cannot be used by two at once.
+                store.remove('sessions', (x) => x.user_id === u.id);
+            }
             const token = randomToken();
-            store.insert('sessions', { token, user_id: u.id, expires_at: new Date(Date.now() + 30 * 86400000).toISOString() });
+            store.insert('sessions', { token, user_id: u.id, user_agent: String(req.headers['user-agent'] || '').slice(0, 200), expires_at: new Date(Date.now() + 30 * 86400000).toISOString() });
             await store.flush();
             return send(res, 200, { ok: true, role: u.role }, { 'set-cookie': `th_session=${token}; HttpOnly; Path=/; Max-Age=${30 * 86400}; SameSite=Lax` });
         }
@@ -603,6 +621,14 @@ const server = http.createServer(async (req, res) => {
         if (!user) return send(res, 401, { error: 'auth_required' });
         const sessionBlock = licenseBlock(user);
         if (sessionBlock) return send(res, 403, licenseBlockedBody(sessionBlock, licenseFor(user)));
+        // A pre-existing client session that never agreed to the terms sees
+        // nothing until they log in again and agree on the login page.
+        if (user.role === 'merchant' && !(licenseFor(user) && licenseFor(user).terms_accepted_at)
+            && !['/api/me', '/api/me/terms', '/api/me/password'].includes(url.pathname)) {
+            return send(res, 403, { error: 'terms_not_accepted',
+                message_ar: 'لازم توافق على شروط الاستخدام قبل الدخول.',
+                message_en: 'You must agree to the terms of use before signing in.' });
+        }
 
         if (url.pathname === '/api/me/password' && req.method === 'POST') {
             const headers = { 'cache-control': 'no-store' };

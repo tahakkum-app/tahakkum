@@ -37,11 +37,11 @@ try {
   assert.ok(home.text.includes('الكمية المتاحة (المخزون)'), 'stock quantity field in UI');
   assert.ok(home.text.includes('تنبيه قرب النفاد'), 'low-stock toggle in UI');
 
-  const owner = await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'owner-test-password-123' } });
+  const owner = await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'owner-test-password-123', terms_accepted: true } });
   ok(owner, 'owner login');
   ok(await req('POST', '/api/admin/merchants', { cookie: owner.cookie,
     body: { restaurant_name: 'مطعم المخزون', email: 'inv@test.local', password: 'inv-test-pass-1', license_days: 365, max_brands: 1 } }), 'merchant');
-  const client = await req('POST', '/api/login', { body: { email: 'inv@test.local', password: 'inv-test-pass-1' } });
+  const client = await req('POST', '/api/login', { body: { email: 'inv@test.local', password: 'inv-test-pass-1', terms_accepted: true } });
   ok(client, 'client login');
   ok(await req('POST', '/api/me/terms', { cookie: client.cookie, body: {} }), 'terms');
   const brandId = (await req('GET', '/api/brands', { cookie: client.cookie })).json.brands[0].id;

@@ -53,8 +53,8 @@ try {
   assert.ok(home.text.includes('setInterval(loadOps86,5000)'), '86 dropdown live-updated by polling');
   assert.ok(home.text.includes('/menu`); if(currentBrand===brand'), '86 dropdown polls entered menu endpoint');
 
-  assert.equal((await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'wrong' } })).status, 401, 'bad login');
-  const owner = await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'owner-test-password-123' } });
+  assert.equal((await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'wrong', terms_accepted: true } })).status, 401, 'bad login');
+  const owner = await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'owner-test-password-123', terms_accepted: true } });
   ok(owner, 'owner login');
   ok(await req('GET', '/api/me', { cookie: owner.cookie }), 'me');
   assert.deepEqual((await req('GET', '/api/brands', { cookie: owner.cookie })).json.brands, [], 'owner admin only');
@@ -67,7 +67,7 @@ try {
   ok(merchants, 'list merchants');
   assert.ok(merchants.json.merchants.some((m) => m.id === merchantId), 'merchant listed');
 
-  const client = await req('POST', '/api/login', { body: { email: 'client@test.local', password: 'client-test-pass-1' } });
+  const client = await req('POST', '/api/login', { body: { email: 'client@test.local', password: 'client-test-pass-1', terms_accepted: true } });
   ok(client, 'client login');
   ok(await req('POST', '/api/me/terms', { cookie: client.cookie, body: {} }), 'accept terms');
   let brands = await req('GET', '/api/brands', { cookie: client.cookie });
@@ -314,7 +314,7 @@ try {
   const changed = await req('POST', '/api/me/password', { cookie: client.cookie,
     body: { currentPassword: 'client-test-pass-1', newPassword: 'client-test-pass-2' } });
   ok(changed, 'change password');
-  const client2 = await req('POST', '/api/login', { body: { email: 'client@test.local', password: 'client-test-pass-2' } });
+  const client2 = await req('POST', '/api/login', { body: { email: 'client@test.local', password: 'client-test-pass-2', terms_accepted: true } });
   ok(client2, 'relogin new password');
   ok(await req('POST', '/api/logout', { cookie: client2.cookie, body: {} }), 'logout');
   console.log('actions tests passed: every command/action verified, offer/menu/ops propagated to all six mock apps');

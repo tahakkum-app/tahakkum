@@ -61,7 +61,7 @@ async function req(method, p, { cookie, body } = {}) {
     return { status: r.status, json, cookie: (r.headers.get('set-cookie') || '').split(';')[0] };
 }
 async function login(email, password) {
-    const r = await req('POST', '/api/login', { body: { email, password } });
+    const r = await req('POST', '/api/login', { body: { email, password, terms_accepted: true } });
     return r;
 }
 
@@ -172,9 +172,9 @@ try {
     assert.equal(over.status, 403);
     assert.equal(over.json.error, 'brand_limit_reached');
 
-    // Terms: required, then accepted.
+    // Terms: agreed on the login page, so already accepted after login.
     const me1 = await req('GET', '/api/me', { cookie: l1.cookie });
-    assert.equal(me1.json.terms_required, true);
+    assert.equal(me1.json.terms_required, false);
     assert.equal(me1.json.license.restaurant_name, 'مطعم العميل الأول');
     const terms = await req('POST', '/api/me/terms', { cookie: l1.cookie, body: {} });
     assert.equal(terms.status, 200);
