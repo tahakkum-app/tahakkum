@@ -225,7 +225,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
     </div>
     </section>
     <div class="demonote hidden" id="demoNote"></div>
-    <div id="alerts"></div><div id="orderAlerts"></div>
+    <div id="alerts"></div><div id="inventoryAlerts"></div><div id="orderAlerts"></div>
     <section id="overviewSection"><div class="band">
       <div><b id="stOrders">-</b>الطلبات المكتملة اليوم</div>
       <div><b id="stGross">-</b>مبيعات اليوم قبل النسبة (ر.س)</div>
@@ -289,6 +289,9 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
         <div><label>رابط صورة المنتج</label><input id="prodImage" placeholder="https://..."></div>
         <div class="wide"><label>وصف المنتج</label><input id="prodDesc" placeholder="مكونات أو وصف قصير يظهر للعميل"></div>
         <div><label>متاح للبيع؟</label><select id="prodAvail"><option value="1">متاح</option><option value="0">موقوف مؤقتًا</option></select></div>
+        <div><label>الكمية المتاحة (المخزون)</label><input id="prodStock" type="number" min="0" step="1" placeholder="مثال: 50 — فاضي = بدون تتبع"></div>
+        <div><label>نبّهني لما يفضل</label><input id="prodLowStock" type="number" min="0" step="1" value="5"></div>
+        <div><label>تنبيه قرب النفاد</label><select id="prodStockAlert"><option value="1">مفعّل</option><option value="0">موقوف</option></select></div>
       </div>
       <div style="margin-top:12px"><button class="small" id="prodAdd">حفظ المنتج وإرساله لكل التطبيقات</button></div>
       <div class="mut" id="prodMsg" style="margin-top:8px"></div>
@@ -471,6 +474,8 @@ async function selectBrand(id) {
         : (d.net_partial ? `الصافي جزئي: محسوب فقط لـ${d.net_known_apps} من ${d.net_apps_with_sales} تطبيقات لها مبيعات اليوم، لأن باقي التطبيقات لم تُدخل نسبتها بعد.` : 'الصافي محسوب من النسب المدخلة لكل تطبيق له مبيعات اليوم.')
         + (d.today_all ? ` · ملغي اليوم: ${d.today_cancelled} من ${d.today_all} (${d.today_cancel_rate ?? 0}%) بقيمة ${(d.today_cancelled_gross || 0).toLocaleString('en-US')} ر.س، غير محسوب في المبيعات.` : ' · لا طلبات حقيقية اليوم بعد.');
     orderAlertsData = d.order_alerts || [];
+    inventoryAlertsData = d.inventory_alerts || [];
+    renderInventoryAlerts();
     alertSettingsData = d.alert_settings || {};
     renderOrderAlerts();
     const accounts = (await api(`/api/brands/${id}/platform-accounts`)).accounts;
@@ -745,7 +750,30 @@ function menuRow(m) {
     const img = m.image_url ? `<img class="prodimg" src="${escHtml(m.image_url)}" alt="">` : '';
     const desc = m.description_ar ? ` <span class="mut">${escHtml(m.description_ar)}</span>` : '';
     const st = m.platform_status ? ' <span class="mut">(' + Object.entries(m.platform_status).map(([p, v]) => `${PLATFORM_AR[p] || p}: ${v.ok ? 'وصل' : 'بانتظار التعاقد'}`).join(' · ') + ')</span>' : '';
-    div.innerHTML = `<span>${img}${escHtml(m.name_ar)} <span class="price">${escHtml(m.price)} ر.س</span>${m.available === false ? ' <span class="demobadge">موقوف</span>' : ''}${desc}${st}</span>`;
+    const tracked = m.stock_quantity !== null && m.stock_quantity !== undefined;
+    const threshold = m.low_stock_threshold ?? 5;
+    const stockBadge = !tracked ? ' <span class="mut">المخزون: بدون تتبع</span>'
+        : m.stock_quantity <= 0 ? ' <span class="demobadge">نفد المخزون — فاضل 0</span>'
+        : m.stock_quantity <= threshold ? ` <span class="demobadge">قرب يخلص — فاضل ${escHtml(m.stock_quantity)}</span>`
+        : ` <span class="mut">فاضل ${escHtml(m.stock_quantity)}</span>`;
+    div.innerHTML = `<span>${img}${escHtml(m.name_ar)} <span class="price">${escHtml(m.price)} ر.س</span>${m.available === false ? ' <span class="demobadge">موقوف</span>' : ''}${stockBadge}${desc}${st}</span>`;
+    const stockBox = document.createElement('span');
+    stockBox.innerHTML = `<label class="mut">الكمية <input type="number" min="0" step="1" style="width:70px" value="${tracked ? escHtml(m.stock_quantity) : ''}" placeholder="بدون تتبع"></label>
+      <label class="mut">نبّه عند <input type="number" min="0" step="1" style="width:55px" value="${escHtml(threshold)}"></label>
+      <label class="mut"><input type="checkbox" ${m.low_stock_alert_enabled !== false ? 'checked' : ''}> تنبيه قرب النفاد</label>`;
+    const [qtyIn, thrIn, alertIn] = stockBox.querySelectorAll('input');
+    const saveStock = document.createElement('button');
+    saveStock.className = 'small ghost'; saveStock.textContent = 'حفظ المخزون';
+    saveStock.onclick = async () => {
+        const r = await api(`/api/brands/${currentBrand}/menu/${m.id}`, { method: 'PATCH', body: JSON.stringify({
+            stock_quantity: qtyIn.value === '' ? null : Number(qtyIn.value),
+            low_stock_threshold: thrIn.value === '' ? 5 : Number(thrIn.value),
+            low_stock_alert_enabled: alertIn.checked }) });
+        if (r.error) { alert('ما اتحفظش المخزون: ' + r.error); return; }
+        selectBrand(currentBrand);
+    };
+    stockBox.appendChild(saveStock);
+    div.appendChild(stockBox);
     const btn = document.createElement('button');
     btn.className = 'small ' + (m.available ? 'off' : 'onb');
     btn.textContent = m.available ? 'قفل المنتج' : 'تشغيل المنتج';
@@ -776,11 +804,14 @@ async function addSharedProduct() {
         description_ar: $('prodDesc').value.trim(),
         image_url: $('prodImage').value.trim(),
         available: $('prodAvail').value === '1',
+        stock_quantity: $('prodStock').value === '' ? null : Number($('prodStock').value),
+        low_stock_threshold: $('prodLowStock').value === '' ? 5 : Number($('prodLowStock').value),
+        low_stock_alert_enabled: $('prodStockAlert').value === '1',
     }) });
     if (r.error) { msg.textContent = 'ما اتحفظش: ' + (ERR_AR[r.error] || r.error); return; }
     const sent = Object.entries(r.propagation || {}).map(([p, v]) => `${PLATFORM_AR[p] || p}: ${v.ok ? 'وصل ✓' : 'بانتظار التعاقد'}`).join(' · ');
     msg.textContent = 'اتحفظ المنتج في تحكم واترسل لكل التطبيقات — ' + sent;
-    $('prodName').value = ''; $('prodPrice').value = ''; $('prodDesc').value = ''; $('prodImage').value = '';
+    $('prodName').value = ''; $('prodPrice').value = ''; $('prodDesc').value = ''; $('prodImage').value = ''; $('prodStock').value = '';
     selectBrand(currentBrand);
 }
 document.addEventListener('click', (e) => { if (e.target.id === 'prodAdd') addSharedProduct(); });
@@ -882,7 +913,13 @@ async function connect(platform) {
 
 
 /* ---- sync alerts ---- */
-let orderAlertsData = [], alertSettingsData = {};
+let orderAlertsData = [], alertSettingsData = {}, inventoryAlertsData = [];
+function renderInventoryAlerts() {
+    const el = $('inventoryAlerts');
+    if (!el) return;
+    el.innerHTML = inventoryAlertsData.map((a) =>
+        `<div class="warnnote">${a.kind === 'out_of_stock' ? '⛔ نفد المخزون' : '⚠ قرب يخلص'} · ${escHtml(a.name_ar)} · فاضل ${escHtml(a.remaining)} (التنبيه عند ${escHtml(a.threshold)}) — زوّد الكمية من قسم المنيو والمنتجات.</div>`).join('');
+}
 function renderOrderAlerts() {
     const el = $('orderAlerts');
     if (!el) return;

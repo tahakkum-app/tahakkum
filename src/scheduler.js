@@ -6,6 +6,7 @@ import { getConnector } from './connectors/index.js';
 import { decryptSecret } from './vault.js';
 import { generateWeeklyReport, previousWeekRange } from './report.js';
 import { pushOrderToPos } from './pos.js';
+import { applyOrderInventory } from './inventory.js';
 
 const ORDERS_INTERVAL_MS = 10 * 60 * 1000;   // orders every 10 minutes
 const MAX_CONSECUTIVE_FAILURES = 3;
@@ -45,10 +46,14 @@ export function startScheduler(store, log = console.log) {
             for (const o of result.orders) {
                 const ex = store.find('orders', (x) => x.brand_id === acc.brand_id && x.platform === acc.platform && x.platform_order_id === o.platform_order_id);
                 if (ex.length) {
-                    if (o.customer_hash && !ex[0].customer_hash) store.update('orders', ex[0].id, { customer_hash: o.customer_hash });
+                    store.update('orders', ex[0].id, { status: o.status, gross: o.gross || ex[0].gross,
+                        ...(o.customer_hash && !ex[0].customer_hash ? { customer_hash: o.customer_hash } : {}) });
+                    applyOrderInventory(store, store.one('orders', (x) => x.id === ex[0].id), o.items);
                     continue;
                 }
-                const inserted = store.insert('orders', { ...o, brand_id: acc.brand_id, platform: acc.platform });
+                const { items, ...orderRow } = o;
+                const inserted = store.insert('orders', { ...orderRow, brand_id: acc.brand_id, platform: acc.platform });
+                applyOrderInventory(store, inserted, items);
                 const brand = store.one('brands', (b) => b.id === acc.brand_id);
                 if (brand) await pushOrderToPos(store, brand, inserted).catch(() => {});
             }

@@ -10,6 +10,7 @@ import { startScheduler } from './scheduler.js';
 import { PLATFORMS, API_PLATFORMS, CONTRACT_STATUSES, getConnector, normalizeOrder } from './connectors/index.js';
 import { generateWeeklyReport, previousWeekRange } from './report.js';
 import { pushOrderToPos, posConfig, POS_STATUSES } from './pos.js';
+import { parseStockFields, inventoryState, lowStockAlerts, applyOrderInventory } from './inventory.js';
 
 const DATA_DIR = process.env.DATA_DIR || new URL('../data', import.meta.url).pathname;
 const PORT = Number(process.env.PORT || 8080);
@@ -230,6 +231,7 @@ function brandDashboard(brandId) {
         offers: store.find('offers', (o) => o.brand_id === brandId),
         alert_settings: alertSettings(brand),
         order_alerts: orderAlerts(brandId, brand),
+        inventory_alerts: lowStockAlerts(store, brandId),
         demo: demo.length > 0,
     };
 }
@@ -554,6 +556,8 @@ const server = http.createServer(async (req, res) => {
                     placed_at: mapped.placed_at || new Date().toISOString(), demo: false, source: 'api_webhook',
                 });
             }
+            const inventory = applyOrderInventory(store, order, mapped.items);
+            order = store.one('orders', (o) => o.id === order.id);
             const brand = store.one('brands', (x) => x.id === acc.brand_id);
             if (brand) await pushOrderToPos(store, brand, order).catch(() => {});
             store.insert('sync_jobs', {
@@ -564,7 +568,7 @@ const server = http.createServer(async (req, res) => {
             });
             store.update('platform_accounts', acc.id, { last_sync_at: new Date().toISOString(), last_success_at: new Date().toISOString(), last_error: null, last_rows: 1, status: 'active' });
             await store.flush();
-            return send(res, 200, { ok: true, platform, order: mapped.platform_order_id, action: existing ? 'updated' : 'created' });
+            return send(res, 200, { ok: true, platform, order: mapped.platform_order_id, action: existing ? 'updated' : 'created', inventory_changes: inventory.changes, inventory_alerts: lowStockAlerts(store, acc.brand_id) });
         }
 
         // POS status callback: cashier reports accepted/preparing/ready/etc.
@@ -583,7 +587,8 @@ const server = http.createServer(async (req, res) => {
             const order = store.one('orders', (o) => o.brand_id === brand.id &&
                 (o.pos_order_id === String(payload.pos_order_id || '') || o.platform_order_id === String(payload.platform_order_id || '')));
             if (!order) return send(res, 404, { error: 'order_not_found' });
-            store.update('orders', order.id, { pos_status: status, status: status === 'delivered' ? 'completed' : status, pos_status_at: new Date().toISOString() });
+            store.update('orders', order.id, { pos_status: status, status: status === 'delivered' ? 'completed' : (status === 'rejected' ? 'cancelled' : status), pos_status_at: new Date().toISOString() });
+            applyOrderInventory(store, store.one('orders', (o) => o.id === order.id), []);
             await store.flush();
             return send(res, 200, { ok: true, order: order.platform_order_id, pos_status: status });
         }
@@ -912,7 +917,8 @@ const server = http.createServer(async (req, res) => {
         const menuAddMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/menu$/);
         if (menuAddMatch && req.method === 'POST') {
             if (!canAccess(menuAddMatch[1])) return send(res, 403, { error: 'forbidden' });
-            const { name_ar, price, platform, category_ar, description_ar, image_url, available } = await readBody(req);
+            const body = await readBody(req);
+            const { name_ar, price, platform, category_ar, description_ar, image_url, available } = body;
             // platform is optional: omitted/null = shared product for ALL apps.
             if (!name_ar || !String(name_ar).trim()) return send(res, 400, { error: 'name_required' });
             if (platform && !PLATFORMS.includes(platform)) return send(res, 400, { error: 'bad_platform', platforms: PLATFORMS });
@@ -920,7 +926,11 @@ const server = http.createServer(async (req, res) => {
             if (!Number.isFinite(priceNum) || priceNum < 0) return send(res, 400, { error: 'bad_price' });
             const img = String(image_url || '').trim();
             if (img && !/^https?:\/\//i.test(img)) return send(res, 400, { error: 'bad_image_url' });
+            const stock = parseStockFields(body);
+            if (stock.error) return send(res, 400, { error: stock.error });
             const item = store.insert('menu_items', {
+                stock_quantity: null, low_stock_threshold: 5, low_stock_alert_enabled: true, ...stock.patch,
+                ...(stock.patch.stock_quantity === 0 ? { available: false, stock_auto_unavailable: true } : {}),
                 brand_id: menuAddMatch[1], platform: platform || null,
                 name_ar: String(name_ar).trim(), price: priceNum,
                 category_ar: String(category_ar || '').trim() || 'عام',
@@ -947,6 +957,14 @@ const server = http.createServer(async (req, res) => {
             if (body.category_ar !== undefined) patch.category_ar = String(body.category_ar).trim() || 'عام';
             if (body.description_ar !== undefined) patch.description_ar = String(body.description_ar).trim();
             if (body.image_url !== undefined) { const img = String(body.image_url).trim(); if (img && !/^https?:\/\//i.test(img)) return send(res, 400, { error: 'bad_image_url' }); patch.image_url = img; }
+            const stock = parseStockFields(body);
+            if (stock.error) return send(res, 400, { error: stock.error });
+            Object.assign(patch, stock.patch);
+            if (patch.stock_quantity !== undefined) {
+                patch.stock_updated_at = new Date().toISOString();
+                if (patch.stock_quantity === 0 && patch.available === undefined) { patch.available = false; patch.stock_auto_unavailable = true; }
+                if (patch.stock_quantity > 0 && item.stock_auto_unavailable && patch.available === undefined) { patch.available = true; patch.stock_auto_unavailable = false; }
+            }
             store.update('menu_items', item.id, patch);
             const propagation = await propagateToApps(menuMatch[1], 'menu', { item: store.one('menu_items', (m) => m.id === item.id) });
             store.update('menu_items', item.id, { platform_status: propagation });

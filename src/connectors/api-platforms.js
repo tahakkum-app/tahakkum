@@ -114,6 +114,13 @@ export function normalizeOrder(platform, raw) {
     commission_rate: raw.commission_rate ?? null,
     net: raw.net ?? raw.netAmount ?? null,
     customer_hash: null, branch_name: first(raw.branchName, raw.branch_name, null) || null,
+    items: (Array.isArray(raw.items) ? raw.items : Array.isArray(raw.order_items) ? raw.order_items
+      : Array.isArray(raw.products) ? raw.products : []).map((it) => ({
+        menu_item_id: first(it.menu_item_id, it.product_id, it.item_id, it.sku, it.id, null),
+        name_ar: first(it.name_ar, it.name, it.title, ''),
+        quantity: Math.max(0, Math.floor(Number(it.quantity ?? it.qty ?? it.count ?? 1)) || 0),
+        price: Number(it.price ?? it.unit_price ?? 0) || 0,
+      })).filter((it) => it.quantity > 0),
     placed_at: Number.isNaN(t) ? new Date().toISOString() : new Date(t).toISOString(), demo: false,
   };
 }
