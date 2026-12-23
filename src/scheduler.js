@@ -9,8 +9,19 @@ import { generateWeeklyReport, previousWeekRange } from './report.js';
 const ORDERS_INTERVAL_MS = 10 * 60 * 1000;   // orders every 10 minutes
 const MAX_CONSECUTIVE_FAILURES = 3;
 
+// ToYou sync is paused by default (owner stop order 2026-12-19: no ToYou
+// login/sync/pulling at all until he explicitly reverses it). The scheduler
+// must not retry a linked ToYou account on its own, and manual sync is
+// refused too. Re-enable only by setting TAHAKKUM_ENABLE_TOYOU_SYNC=1.
+export function platformSyncPaused(platform, env = process.env) {
+    return platform === 'toyou' && env.TAHAKKUM_ENABLE_TOYOU_SYNC !== '1';
+}
+
 export function startScheduler(store, log = console.log) {
     async function syncAccount(acc, { manual = false } = {}) {
+        if (platformSyncPaused(acc.platform)) {
+            return { ok: false, reason: 'sync_paused', orders: [] };
+        }
         const connector = await getConnector(acc.platform);
         const readSecret = async (a) => decryptSecret(a.vault_ref);
         const job = store.insert('sync_jobs', {
@@ -87,6 +98,7 @@ export function startScheduler(store, log = console.log) {
         const accounts = store.find('platform_accounts', (a) => (a.status === 'active' || a.status === 'pending' || (a.platform === 'toyou' && a.status === 'needs_setup'))
             && !(a.platform === 'toyou' && a.last_error === 'orders_http_403'
                 && a.last_sync_at && Date.now() - new Date(a.last_sync_at).getTime() < 6 * 3600 * 1000)
+            && !platformSyncPaused(a.platform)
             && !tenantLicenseBlocked(a.brand_id));
         for (const acc of accounts) await syncAccount(acc);
         await weeklyReports();
