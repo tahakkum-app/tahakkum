@@ -945,7 +945,11 @@ const server = http.createServer(async (req, res) => {
             let propagation = null;
             if (sendNow) {
                 propagation = await propagateToApps(store, menuBulkMatch[1], 'menu', { items, bulk: true });
-                for (const item of items) store.update('menu_items', item.id, { platform_status: propagation });
+                // Stay draft until EVERY app confirms receipt, so an
+                // uncontracted/failed app can be retried with push-all
+                // after contracting instead of being marked sent.
+                const allReached = Object.values(propagation).every((v) => v.ok);
+                for (const item of items) store.update('menu_items', item.id, { platform_status: propagation, draft: !allReached });
             }
             await store.flush();
             return send(res, 200, { items: items.map((i) => store.one('menu_items', (m) => m.id === i.id)), propagation, sent: sendNow });
@@ -960,7 +964,8 @@ const server = http.createServer(async (req, res) => {
             const items = store.find('menu_items', (m) => m.brand_id === menuPushAllMatch[1] && !m.platform && (body.all === true || m.draft === true));
             if (!items.length) return send(res, 200, { items: [], propagation: null, sent: false });
             const propagation = await propagateToApps(store, menuPushAllMatch[1], 'menu', { items, bulk: true });
-            for (const item of items) store.update('menu_items', item.id, { draft: false, platform_status: propagation });
+            const allReached = Object.values(propagation).every((v) => v.ok);
+            for (const item of items) store.update('menu_items', item.id, { draft: !allReached, platform_status: propagation });
             await store.flush();
             return send(res, 200, { items: items.map((i) => store.one('menu_items', (m) => m.id === i.id)), propagation, sent: true });
         }

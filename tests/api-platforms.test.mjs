@@ -52,3 +52,26 @@ for (const p of PLATFORMS) {
   assert.equal(calls2, 0, p + ' uncontracted push no network');
 }
 console.log('menu push tests passed: all six apps');
+
+// Bulk payload: the whole batch (items + bulk flag) is POSTed once per app.
+for (const p of PLATFORMS) {
+  const seen = [];
+  const stub = async (url, opts) => {
+    if (String(url).includes('/oauth/token')) return { ok: true, json: async () => ({ access_token: 'tok' }) };
+    seen.push({ url: String(url), opts });
+    return { ok: true, json: async () => ({}) };
+  };
+  const items = [{ id:'b1', name_ar:'شاورما', price:22 }, { id:'b2', name_ar:'بطاطس', price:12 }, { id:'b3', name_ar:'كولا', price:6 }];
+  const r = await apiConnector(p, { fetchImpl: stub }).pushAction(
+    { platform: p, contract_status: 'keys_received', merchant_id: 'm1', vault_ref: 'x',
+      api_config: { base_url: 'https://example.test', orders_path: '/orders', menu_path: '/partner/menu/items' } },
+    { readSecret: async () => JSON.stringify({ api_key: 'k', api_secret: 's' }),
+      action: 'menu', payload: { items, bulk: true } });
+  assert.equal(r.ok, true, p + ' bulk push ok');
+  assert.equal(seen.length, 1, p + ' bulk one call');
+  const body = JSON.parse(seen[0].opts.body);
+  assert.equal(body.bulk, true, p + ' bulk flag');
+  assert.equal(body.items.length, 3, p + ' all items in one body');
+  assert.equal(body.items[0].name_ar, 'شاورما', p + ' item names preserved');
+}
+console.log('bulk menu push tests passed: all six apps, whole batch in one POST each');

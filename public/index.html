@@ -754,7 +754,7 @@ function menuRow(m) {
         : m.stock_quantity <= 0 ? ' <span class="demobadge">نفد المخزون — فاضل 0</span>'
         : m.stock_quantity <= threshold ? ` <span class="demobadge">قرب يخلص — فاضل ${escHtml(m.stock_quantity)}</span>`
         : ` <span class="mut">فاضل ${escHtml(m.stock_quantity)}</span>`;
-    div.innerHTML = `<span>${img}${escHtml(m.name_ar)} <span class="price">${escHtml(m.price)} ر.س</span>${m.draft ? ' <span class="demobadge">مسودة — لسه ما اترسلش</span>' : ''}${m.available === false ? ' <span class="demobadge">موقوف</span>' : ''}${stockBadge}${desc}${st}</span>`;
+    div.innerHTML = `<span>${img}${escHtml(m.name_ar)} <span class="price">${escHtml(m.price)} ر.س</span>${m.draft ? ' <span class="demobadge">لسه ما وصلش لكل التطبيقات</span>' : ''}${m.available === false ? ' <span class="demobadge">موقوف</span>' : ''}${stockBadge}${desc}${st}</span>`;
     const stockBox = document.createElement('span');
     stockBox.innerHTML = `<label class="mut">الكمية <input type="number" min="0" step="1" style="width:70px" value="${tracked ? escHtml(m.stock_quantity) : ''}" placeholder="بدون تتبع"></label>
       <label class="mut">نبّه عند <input type="number" min="0" step="1" style="width:55px" value="${escHtml(threshold)}"></label>
@@ -892,7 +892,7 @@ function renderSharedMenu(menu) {
     const box = $('menuList');
     if ($('bulkRows') && !$('bulkRows').children.length) restoreBulkLocal();
     const drafts = shared.filter((m) => m.draft).length;
-    box.innerHTML = (drafts ? `<div class="warnnote">عندك ${drafts} منتج مسودة لسه ما اترسلش. <button class="small" id="pushAllDrafts">إرسال الكل لكل التطبيقات</button></div>` : '') + (shared.length ? '<div class="subh">منتجاتك في تحكم (لكل التطبيقات)</div>' : '<div class="mut">لسه مفيش منتجات. دخّل أول منتج من النموذج اللي فوق وهيظهر هنا ويتبعت لكل التطبيقات.</div>');
+    box.innerHTML = (drafts ? `<div class="warnnote">عندك ${drafts} منتج لسه ما وصلش لكل التطبيقات. <button class="small" id="pushAllDrafts">إرسال الكل لكل التطبيقات</button></div>` : '') + (shared.length ? '<div class="subh">منتجاتك في تحكم (لكل التطبيقات)</div>' : '<div class="mut">لسه مفيش منتجات. دخّل أول منتج من النموذج اللي فوق وهيظهر هنا ويتبعت لكل التطبيقات.</div>');
     for (const c of cats) {
         const head = document.createElement('div'); head.className = 'subh'; head.textContent = c; box.appendChild(head);
         for (const m of shared.filter((x) => (x.category_ar || 'عام') === c)) box.appendChild(menuRow(m));
