@@ -969,6 +969,14 @@ const server = http.createServer(async (req, res) => {
         }
 
         const menuAddMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/menu$/);
+        if (menuAddMatch && req.method === 'GET') {
+            if (!canAccess(menuAddMatch[1])) return send(res, 403, { error: 'forbidden' });
+            // Exactly the items entered in Tahakkum for this brand, in entry
+            // order (shared + per-app, drafts included, demo excluded).
+            // The 86 dropdown polls this so it is always live and matching.
+            const items = store.find('menu_items', (m) => m.brand_id === menuAddMatch[1] && m.demo !== true);
+            return send(res, 200, { items });
+        }
         if (menuAddMatch && req.method === 'POST') {
             if (!canAccess(menuAddMatch[1])) return send(res, 403, { error: 'forbidden' });
             const body = await readBody(req);

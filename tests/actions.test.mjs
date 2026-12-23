@@ -50,6 +50,8 @@ try {
   assert.ok(home.text.includes('id="ops86Stop"'), '86 stop button');
   assert.ok(home.text.includes('id="ops86Resume"'), '86 resume button');
   assert.ok(home.text.includes('renderOps86(d.menu'), '86 dropdown populated from all menu items');
+  assert.ok(home.text.includes('setInterval(loadOps86,5000)'), '86 dropdown live-updated by polling');
+  assert.ok(home.text.includes('/menu`); if(currentBrand===brand'), '86 dropdown polls entered menu endpoint');
 
   assert.equal((await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'wrong' } })).status, 401, 'bad login');
   const owner = await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'owner-test-password-123' } });
@@ -158,6 +160,11 @@ try {
       { name_ar: 'بطاطس', price: 12, category_ar: 'جانبي' },
       { name_ar: 'كولا', price: 6, category_ar: 'مشروبات' } ] } });
   ok(draft, 'bulk save draft');
+  const menuList = await req('GET', `/api/brands/${brandId}/menu`, { cookie: client.cookie });
+  ok(menuList, 'list entered menu for 86 dropdown');
+  assert.deepEqual(menuList.json.items.map((m) => m.name_ar),
+    ['برجر تحكم', 'عصير برتقال', 'شاورما دجاج', 'بطاطس', 'كولا'],
+    '86 dropdown source is all and exactly the entered items, in entry order');
   assert.equal(draft.json.items.length, 3);
   assert.equal(draft.json.propagation, null, 'draft not sent');
   for (const i of draft.json.items) { assert.equal(i.draft, true); assert.equal(i.platform, null); }
