@@ -63,10 +63,10 @@ try {
     try { const h = await fetch(base + '/health'); if (h.ok) break; } catch {}
     await new Promise((r) => setTimeout(r, 200));
   }
-  const owner = await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'owner-test-password-123' } });
+  const owner = await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'owner-test-password-123', terms_accepted: true } });
   assert.equal(owner.status, 200, 'owner login: ' + log.slice(-500));
   await req('POST', '/api/admin/merchants', { cookie: owner.cookie, body: { restaurant_name: 'مطعم اختبار', email: 'client@test.local', password: 'client-test-pass-1', license_days: 365, max_brands: 1 } });
-  const client = await req('POST', '/api/login', { body: { email: 'client@test.local', password: 'client-test-pass-1' } });
+  const client = await req('POST', '/api/login', { body: { email: 'client@test.local', password: 'client-test-pass-1', terms_accepted: true } });
   assert.equal(client.status, 200, 'client login');
   const brands = await req('GET', '/api/brands', { cookie: client.cookie });
   const brandId = brands.json.brands[0].id;

@@ -1,0 +1,76 @@
+// Terms gate + anti-sharing: client must agree on login page before any
+// session; one active session per client (new login kills the old one).
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert';
+
+const PORT = 18101;
+const base = `http://127.0.0.1:${PORT}`;
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tahakkum-terms-'));
+const env = { ...process.env, PORT: String(PORT), DATA_DIR: dataDir,
+    OWNER_EMAIL: 'owner@test.local', OWNER_PASSWORD: 'owner-test-password-123', MASTER_KEY: 'a'.repeat(64) };
+delete env.TURSO_URL; delete env.TURSO_TOKEN; delete env.OWNER_PASSWORD_RESET;
+const server = spawn('node', ['src/server.js'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+let log = '';
+server.stdout.on('data', (d) => { log += d; });
+server.stderr.on('data', (d) => { log += d; });
+
+async function req(method, p, { cookie, body } = {}) {
+    const r = await fetch(base + p, { method,
+        headers: { 'content-type': 'application/json', origin: base, ...(cookie ? { cookie } : {}) },
+        body: body === undefined ? undefined : JSON.stringify(body) });
+    const text = await r.text();
+    let json = {}; try { json = JSON.parse(text); } catch {}
+    return { status: r.status, json, text, cookie: (r.headers.get('set-cookie') || '').split(';')[0] };
+}
+
+try {
+    for (let i = 0; i < 50; i++) {
+        try { const h = await fetch(base + '/health'); if (h.ok) break; } catch {}
+        await new Promise((r) => setTimeout(r, 200));
+        if (i === 49) throw new Error('server did not start: ' + log.slice(-500));
+    }
+    // Login page carries the exact red terms + agreement checkbox, disabled button.
+    const page = await (await fetch(base + '/')).text();
+    assert.ok(page.includes('شروط الاستخدام'), 'terms title on login page');
+    assert.ok(page.includes('هذا الترخيص خاص بالمطعم/العميل المسمى في الحساب فقط. ممنوع إعادة بيع الحساب أو مشاركته أو نقله لطرف آخر، وممنوع استخدام تحكم لمطعم غير المرخص له. يحق لإدارة تحكم إيقاف الترخيص عند المخالفة أو انتهاء مدة الاشتراك.'), 'exact terms text');
+    assert.ok(page.includes('id="termsAgree"'), 'agreement checkbox');
+    assert.ok(page.includes('تمت الموافقة على الشروط.'), 'agreement label');
+    assert.ok(page.includes('#b71c1c'), 'terms in red');
+
+    const owner = await req('POST', '/api/login', { body: { email: 'owner@test.local', password: 'owner-test-password-123', terms_accepted: true } });
+    assert.equal(owner.status, 200, 'owner login');
+    const created = await req('POST', '/api/admin/merchants', { cookie: owner.cookie, body: {
+        restaurant_name: 'Test', contact_name: 'Manager', email: 'client@test.local', password: 'client-pass-123', license_days: 365, max_brands: 1 } });
+    assert.equal(created.status, 200, 'create client: ' + JSON.stringify(created.json));
+
+    // Without agreement: no session, nothing opens.
+    const noAgree = await req('POST', '/api/login', { body: { email: 'client@test.local', password: 'client-pass-123' } });
+    assert.equal(noAgree.status, 403, 'login without agreement blocked');
+    assert.equal(noAgree.json.error, 'terms_not_accepted');
+    assert.ok(!noAgree.cookie.includes('th_session='), 'no session cookie without agreement');
+    const falseAgree = await req('POST', '/api/login', { body: { email: 'client@test.local', password: 'client-pass-123', terms_accepted: false } });
+    assert.equal(falseAgree.status, 403, 'explicit false blocked');
+
+    // With agreement: login works, terms recorded.
+    const first = await req('POST', '/api/login', { body: { email: 'client@test.local', password: 'client-pass-123', terms_accepted: true } });
+    assert.equal(first.status, 200, 'login with agreement');
+    const me = await req('GET', '/api/me', { cookie: first.cookie });
+    assert.equal(me.status, 200);
+    assert.equal(me.json.terms_required, false, 'terms recorded');
+    assert.ok(me.json.license.terms_accepted_at, 'acceptance timestamp stored');
+    assert.equal((await req('GET', '/api/brands', { cookie: first.cookie })).status, 200, 'work opens after agreement');
+
+    // Anti-sharing: second login (another device/person) kills first session.
+    const second = await req('POST', '/api/login', { body: { email: 'client@test.local', password: 'client-pass-123', terms_accepted: true } });
+    assert.equal(second.status, 200, 'second login');
+    assert.notEqual(second.cookie, first.cookie);
+    assert.equal((await req('GET', '/api/me', { cookie: first.cookie })).status, 401, 'old session invalidated');
+    assert.equal((await req('GET', '/api/me', { cookie: second.cookie })).status, 200, 'new session active');
+
+    console.log('terms-gate: all passed');
+} finally {
+    server.kill('SIGTERM');
+}
