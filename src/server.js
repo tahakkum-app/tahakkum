@@ -1465,7 +1465,7 @@ const server = http.createServer(async (req, res) => {
                 const v = String(body[key] || '').trim();
                 if (v && (!v.startsWith('/') || v.startsWith('//') || /\s/.test(v))) return send(res, 400, { error: 'bad_pos_path', message_ar: 'يجب أن يبدأ مسار نظام نقطة البيع بـ / وألا يحتوي على مسافات.' });
             }
-            if (body.enabled && body.mode !== 'mock' && !base_url) return send(res, 400, { error: 'pos_base_required', message_ar: 'فعّل نظام نقطة البيع الالوضع الرسمي بعد إدخال رابطه، أو اختر الوضع البيانات تجريبية (Mock) للاختبار.' });
+            if (body.enabled && body.mode !== 'mock' && !base_url) return send(res, 400, { error: 'pos_base_required', message_ar: 'فعّل نظام نقطة البيع الرسمي بعد إدخال رابطه، أو اختر الوضع التجريبي (Mock) للاختبار.' });
             const brand = store.one('brands', (b) => b.id === posMatch[1]);
             if (!brand) return send(res, 404, { error: 'not_found' });
             store.update('brands', brand.id, {

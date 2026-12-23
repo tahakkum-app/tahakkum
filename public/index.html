@@ -119,6 +119,8 @@ html[dir="ltr"] h2 { border-right: none; border-left: 4px solid var(--gold); pad
 html[dir="ltr"] th, html[dir="ltr"] td { text-align: left; }
 html[dir="ltr"] .passwrap button { left: auto; right: 6px; }
 html[dir="ltr"] .passwrap input { padding-left: 14px; padding-right: 64px; }
+html[dir="ltr"] .demobadge { margin-right: 0; margin-left: 6px; }
+html[dir="ltr"] .prodimg { margin-left: 0; margin-right: 8px; }
 .langbtn { background: #f2b33d; color: #06302b; border-radius: 999px; padding: 7px 16px; font-size: 13.5px; font-weight: 800; }
 .invcontrols { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin-bottom: 12px; }
 .invcontrols label { margin: 0 0 4px; }
@@ -234,7 +236,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 <div class="wrap">
 
   <div id="loginView">
-    <div style="text-align:end;margin-bottom:10px"><button class="langbtn" id="langBtnLogin" type="button">English</button></div><div class="hero"><h1>تَحكُّم</h1><p>منصة موحدة لإدارة منصات التوصيل عبر واجهات برمجة التطبيقات الالوضع الرسمية (API): الطلبات والمبيعات والفواتير والتقارير من مكان واحد، دون الحاجة إلى تسجيل الدخول إلى بوابات متعددة.</p></div>
+    <div style="text-align:end;margin-bottom:10px"><button class="langbtn" id="langBtnLogin" type="button">English</button></div><div class="hero"><h1>تَحكُّم</h1><p>منصة موحدة لإدارة منصات التوصيل عبر واجهات برمجة التطبيقات الرسمية (API): الطلبات والمبيعات والفواتير والتقارير من مكان واحد، دون الحاجة إلى تسجيل الدخول إلى بوابات متعددة.</p></div>
     <div class="card">
       <div id="ownerLoginLabel" class="hidden" style="font-size:20px;font-weight:900;margin-bottom:10px">تسجيل دخول المالك</div>
       <label>البريد الإلكتروني أو اسم المستخدم</label><input id="loginEmail" autocomplete="username">
@@ -278,8 +280,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
   <div id="toast" class="hidden" role="status"></div>
   <div id="appView" class="hidden">
-    <div class="mast"><b>تَحكُّم</b><span class="brand" id="mastBrand"></span><span class="spacer"></span><button class="langbtn" id="langBtn" type="button">English</button><button class="ghost merchantOnly" id="renameBtn" style="color:#f2b33d;border-color:#f2b33d66">تعديل اسم العلامة التجارية</button><button class="ghost hidden" id="passwordBtn" style="color:#f2b33d;border-color:#f2b33d66">تغيير كلمة المرور</button><button class="ghost" id="logoutBtn" style="color:#f2b33d;border-color:#f2b33d66">تسجيل الخروج</button></div>
-    <dialog id="passwordDialog" dir="rtl" style="width:min(420px,90vw);border:0;border-radius:14px;padding:22px;color:#241b12">
+    <div class="mast"><b>تَحكُّم</b><span class="brand" id="mastBrand" data-no-i18n></span><span class="spacer"></span><button class="langbtn" id="langBtn" type="button">English</button><button class="ghost merchantOnly" id="renameBtn" style="color:#f2b33d;border-color:#f2b33d66">تعديل اسم العلامة التجارية</button><button class="ghost hidden" id="passwordBtn" style="color:#f2b33d;border-color:#f2b33d66">تغيير كلمة المرور</button><button class="ghost" id="logoutBtn" style="color:#f2b33d;border-color:#f2b33d66">تسجيل الخروج</button></div>
+    <dialog id="passwordDialog" style="width:min(420px,90vw);border:0;border-radius:14px;padding:22px;color:#241b12">
       <form id="passwordForm">
         <h2 style="margin-top:0">تغيير كلمة المرور</h2>
         <p>بعد حفظ كلمة المرور، سيُطلب منك تسجيل الدخول مجددًا.</p>
@@ -299,13 +301,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
     <div class="merchantOnly" id="brandBar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px">
       <span aria-hidden="true" style="display:inline-flex;width:34px;height:34px;border-radius:10px;background:#0f766e;color:#fff;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10v10h16V10"/><path d="M3 6l1.5-3h15L21 6c0 2-1.5 3.5-3.5 3.5S14 8 14 6c0 2-1.5 3.5-3.5 3.5S7 8 7 6c0 2-1.5 3.5-3.5 3.5S3 8 3 6z"/><path d="M9 20v-6h6v6"/></svg></span>
       <label for="brandSelect" style="font-weight:900">العلامة التجارية الحالية</label>
-      <select id="brandSelect" style="min-width:180px;font-weight:800"></select>
+      <select id="brandSelect" data-no-i18n style="min-width:180px;font-weight:800"></select>
       <input id="newBrandName" placeholder="اسم العلامة التجارية الجديدة" style="min-width:160px">
       <button class="small" id="addBrandBtn" type="button">+ إضافة علامة تجارية</button>
       <button class="small ghost" id="compareBtn" type="button">مقارنة العلامات التجارية</button>
       <span class="mut" id="brandBarMsg"></span>
     </div>
-    <div class="chiprow merchantOnly" id="brandChips"></div>
+    <div class="chiprow merchantOnly" id="brandChips" data-no-i18n></div>
     <nav class="topnav no-print"><a class="brandNav merchantOnly" href="#overviewSection">نظرة عامة</a><a class="brandNav merchantOnly" href="#analyticsSection">التحليلات</a><a class="brandNav merchantOnly" href="#opsSection">مركز العمليات</a><a class="brandNav merchantOnly" href="#posSection">نظام نقطة البيع (POS)</a><a class="brandNav merchantOnly" href="#appsSection">منصات التوصيل</a><a class="brandNav merchantOnly" href="#invoicesSection">الفواتير</a><a class="brandNav merchantOnly" href="#reportsSection">التقارير</a><a class="brandNav merchantOnly" href="#menuSection">قائمة الطعام والمنتجات</a><a href="#adminSection" id="adminNav" class="ownerOnly">العملاء والتراخيص</a><a href="#licenseSection" id="licenseNav" class="merchantOnly">ترخيص الحساب</a></nav>
     <section id="licenseSection" class="merchantOnly hidden"><h2>ترخيص الحساب وشروط الاستخدام</h2><div class="card" id="licenseCard"></div></section>
     <section id="adminSection" class="ownerOnly"><h2>العملاء والتراخيص</h2>
@@ -372,10 +374,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 <div style="margin-top:8px"><button class="small off" id="ops86Stop" disabled>إيقاف الصنف في جميع المنصات</button> <button class="small onb" id="ops86Resume" disabled>تفعيل الصنف في جميع المنصات</button> <span class="mut" id="ops86Msg"></span></div></div>
 <div class="wide"><button class="small" id="opsSave">حفظ إعدادات العمليات</button> <span class="mut" id="opsMsg"></span></div></div><div id="opsBody" style="margin-top:14px"></div></div>
 </section><section id="posSection" class="merchantOnly"><h2>ربط نظام نقطة البيع (POS)</h2>
-<div class="card"><div class="mut">يستقبل تحكّم طلبات المنصات ويرسلها إلى نظام نقطة البيع، ثم يستقبل تحديثات حالة الطلب منه. يتطلب التفعيل الالوضع الرسمي التعاقد مع مزود نظام نقطة البيع والحصول على وثائقه الفنية، ويمكن استخدام الوضع البيانات تجريبية للاختبار.</div>
+<div class="card"><div class="mut">يستقبل تحكّم طلبات المنصات ويرسلها إلى نظام نقطة البيع، ثم يستقبل تحديثات حالة الطلب منه. يتطلب التفعيل الرسمي التعاقد مع مزود نظام نقطة البيع والحصول على وثائقه الفنية، ويمكن استخدام الوضع التجريبي للاختبار.</div>
 <div class="api-form">
 <div><label>التفعيل</label><select id="posEnabled"><option value="0">موقوف</option><option value="1">مفعّل</option></select></div>
-<div><label>الوضع</label><select id="posMode"><option value="live">الوضع الالوضع الرسمي</option><option value="mock">الوضع البيانات تجريبية (Mock)</option></select></div>
+<div><label>الوضع</label><select id="posMode"><option value="live">الوضع الرسمي</option><option value="mock">الوضع التجريبي (Mock)</option></select></div>
 <div><label>POS Base URL</label><input id="posBase" dir="ltr" placeholder="https://..."></div>
 <div><label>POS API Key</label><input id="posKey" type="password" dir="ltr" placeholder="لا يظهر بعد الحفظ"></div>
 <div><label>Orders Path</label><input id="posOrdersPath" dir="ltr" value="/orders"></div>
@@ -452,9 +454,9 @@ let toastTimer = null;
 function showToast(msg) { const t = $('toast'); if (!t) return; t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 6000); }
 const PLATFORM_AR = { hungerstation:'هنقرستيشن', jahez:'جاهز', toyou:'تويو', keeta:'كيتا', ninja:'نينجا', chefz:'ذا شيفز' };
 const ERR_AR = { api_not_contracted:'لا يوجد تعاقد مفعّل بعد للربط عبر واجهة برمجة التطبيقات مع هذه المنصة', api_not_configured:'التعاقد قائم، لكن مفاتيح الربط أو رابط واجهة برمجة التطبيقات غير مكتمل', api_auth_failed:'تم رفض مفاتيح الربط', api_unreachable:'تعذر الوصول إلى واجهة برمجة التطبيقات', api_bad_json:'استجابة غير صالحة من واجهة برمجة التطبيقات',  rate_limited:'فرضت المنصة حدًا مؤقتًا لعدد الطلبات', connector_exception:'حدث خطأ داخلي في عملية الربط' };
-const CONTRACT_AR = { not_started:'لم يبدأ التعاقد', in_negotiation:'جارٍ التعاقد', contracted:'تم التعاقد', keys_received:'تم استلام المفاتيح', live:'يعمل الوضع الرسميًا' };
+const CONTRACT_AR = { not_started:'لم يبدأ التعاقد', in_negotiation:'جارٍ التعاقد', contracted:'تم التعاقد', keys_received:'تم استلام المفاتيح', live:'يعمل رسميًا' };
 function syncInfo(acc) {
-    const t = acc.last_sync_at ? new Date(acc.last_sync_at).toLocaleString('ar-EG') : 'لم تتم أي مزامنة بعد';
+    const t = acc.last_sync_at ? new Date(acc.last_sync_at).toLocaleString(lang === 'en' ? 'en-GB' : 'ar-EG') : 'لم تتم أي مزامنة بعد';
     const e = acc.last_error ? ` · <span style="color:#b3261e">${ERR_AR[acc.last_error] || acc.last_error}</span>` : (acc.last_sync_at ? ` · تمت مزامنة ${acc.last_rows || 0} طلب` : '');
     const base = acc.last_success_at || acc.created_at;
     const staleDays = base ? Math.floor((Date.now() - new Date(base).getTime()) / 86400000) : 0;
@@ -483,7 +485,7 @@ async function api(path, opts = {}) {
     if (!r.ok && j && typeof j === 'object' && !j.error) j.error = 'http_' + r.status;
     return j;
 }
-const apiErrText = (r, fallback) => (r && (r.message_ar || ERR_AR[r.error] || r.error)) || fallback || 'حدث خطأ. يرجى المحاولة مجددًا.';
+const apiErrText = (r, fallback) => translateString((r && (r.message_ar || ERR_AR[r.error] || r.error)) || fallback || 'حدث خطأ. يرجى المحاولة مجددًا.');
 // One login link for everyone: the red terms box starts hidden. The owner
 // signs straight in and never sees it. Only after the server verifies a
 // client's credentials does it answer terms_required (no session), and
@@ -573,7 +575,7 @@ $('resetSubmit').onclick = async () => {
     // even though the reset succeeded.
     if (j.email) $('loginEmail').value = j.email;
     $('loginPass').value = np;
-    $('passwordChanged').textContent = (j.message_ar || 'تم تعيين كلمة المرور الجديدة بنجاح. يرجى تسجيل الدخول باستخدامها.') + (j.email ? ' البريد الإلكتروني لتسجيل تسجيل الدخول: ' + j.email : '');
+    $('passwordChanged').textContent = (j.message_ar || 'تم تعيين كلمة المرور الجديدة بنجاح. يرجى تسجيل الدخول باستخدامها.') + (j.email ? ' البريد الإلكتروني لتسجيل الدخول: ' + j.email : '');
     $('passwordChanged').classList.remove('hidden');
     $('loginBtn').focus();
 };
@@ -689,10 +691,10 @@ async function boot(preferredBrandId) {
 async function addBrand() {
     if (meRole !== 'merchant') return;
     const input = $('newBrandName');
-    const name = (input && input.value.trim()) || prompt('اسم العلامة التجارية الجديدة (مثال: مطعم بنجاب):');
+    const name = (input && input.value.trim()) || prompt(translateString('اسم العلامة التجارية الجديدة (مثال: مطعم بنجاب):'));
     if (!name || !name.trim()) { if (input) input.focus(); return; }
     if (brands.some((b) => b.name_ar.trim().toLowerCase() === name.trim().toLowerCase())
-        && !confirm('توجد علامة تجارية بالاسم نفسه بالفعل. هل ترغب في إضافة علامة أخرى بالاسم ذاته؟')) return;
+        && !confirm(translateString('توجد علامة تجارية بالاسم نفسه بالفعل. هل ترغب في إضافة علامة أخرى بالاسم ذاته؟'))) return;
     const btn = $('addBrandBtn'); if (btn) btn.disabled = true;
     const r = await api('/api/brands', { method: 'POST', body: JSON.stringify({ name_ar: name.trim() }) }).catch(() => ({}));
     if (btn) btn.disabled = false;
@@ -735,7 +737,7 @@ function renderComparePicker() {
         cb.type = 'checkbox'; cb.checked = compareSelected.has(b.id); cb.dataset.compareBrand = b.id;
         cb.onchange = () => { if (cb.checked) compareSelected.add(b.id); else compareSelected.delete(b.id); loadCompare(); };
         label.appendChild(cb);
-        label.appendChild(document.createTextNode(b.name_ar));
+        const nameSpan = document.createElement('span'); nameSpan.dataset.noI18n = ''; nameSpan.textContent = b.name_ar; label.appendChild(nameSpan);
         box.appendChild(label);
     }
 }
@@ -763,7 +765,7 @@ async function loadCompare() {
     }).join('<br>');
     const share = (r) => t.gross > 0 ? Math.round(r.totals.gross / t.gross * 10000) / 100 : 0;
     $('compareBody').innerHTML = `<div class="tblwrap"><table><thead><tr><th>العلامة التجارية</th><th>الطلبات المكتملة</th><th>قيد التنفيذ</th><th>المبيعات (ر.س)</th><th>حصة المبيعات (%)</th><th>صافي المبيعات (ر.س)</th><th>متوسط الطلب</th><th>الطلبات الملغاة</th><th>نسبة الإلغاء</th><th>قائمة الطعام</th><th>عروض نشطة</th><th>منصات مرتبطة</th><th>التفصيل حسب المنصة</th><th></th></tr></thead><tbody>`
-        + compareRows.map((r) => `<tr${r.id === currentBrand ? ' style="background:#e6f7f4;font-weight:800"' : ''}><td>${escHtml(r.name_ar)}</td><td>${r.totals.orders}</td><td>${r.totals.active || 0}</td><td>${fmt(r.totals.gross)}</td><td>${share(r)}%</td><td>${r.totals.net === null ? '-' : fmt(r.totals.net)}${r.totals.net_partial ? ' (جزئي)' : ''}</td><td>${fmt(r.totals.avg_orders)}</td><td>${r.totals.cancelled}</td><td>${r.totals.cancel_rate}%</td><td>${r.menu_available}/${r.menu_items}</td><td>${r.offers_active}</td><td>${r.apps_connected}</td><td style="font-size:12px;line-height:1.7">${appCell(r)}</td><td><button class="small" data-compare-open="${escHtml(r.id)}">فتح العلامة التجارية</button></td></tr>`).join('')
+        + compareRows.map((r) => `<tr${r.id === currentBrand ? ' style="background:#e6f7f4;font-weight:800"' : ''}><td data-no-i18n>${escHtml(r.name_ar)}</td><td>${r.totals.orders}</td><td>${r.totals.active || 0}</td><td>${fmt(r.totals.gross)}</td><td>${share(r)}%</td><td>${r.totals.net === null ? '-' : fmt(r.totals.net)}${r.totals.net_partial ? ' (جزئي)' : ''}</td><td>${fmt(r.totals.avg_orders)}</td><td>${r.totals.cancelled}</td><td>${r.totals.cancel_rate}%</td><td>${r.menu_available}/${r.menu_items}</td><td>${r.offers_active}</td><td>${r.apps_connected}</td><td style="font-size:12px;line-height:1.7">${appCell(r)}</td><td><button class="small" data-compare-open="${escHtml(r.id)}">فتح العلامة التجارية</button></td></tr>`).join('')
         + `<tr><td><b>إجمالي العلامات المحددة</b></td><td><b>${t.orders}</b></td><td><b>${t.active || 0}</b></td><td><b>${fmt(t.gross)}</b></td><td><b>100%</b></td><td><b>${t.net === null ? '-' : fmt(t.net)}</b></td><td><b>${fmt(t.avg_orders)}</b></td><td><b>${t.cancelled}</b></td><td><b>${t.cancel_rate}%</b></td><td></td><td></td><td></td><td></td><td></td></tr>`
         + `</tbody></table></div>`;
     $('compareBody').querySelectorAll('[data-compare-open]').forEach((b) => { b.onclick = () => selectBrand(b.dataset.compareOpen); });
@@ -796,7 +798,7 @@ async function selectBrand(id) {
         dn.classList.remove('hidden');
         dn.textContent = d.demo_today && d.demo_today.orders
             ? `تنبيه: توجد ${d.demo_today.orders} طلبات بيانات تجريبية اليوم بقيمة ${d.demo_today.gross.toLocaleString('en-US')} ر.س، وهي غير محسوبة في أي إجمالي في الصفحة. تشمل الأرقام أعلاه البيانات الفعلية فقط.`
-            : 'توجد بيانات بيانات تجريبية سابقة مستبعدة من جميع الإجماليات. تشمل الأرقام المعروضة البيانات الفعلية فقط.';
+            : 'توجد بيانات تجريبية سابقة مستبعدة من جميع الإجماليات. تشمل الأرقام المعروضة البيانات الفعلية فقط.';
     } else dn.classList.add('hidden');
     $('stOrders').textContent = d.today_orders;
     $('stGross').textContent = d.today_gross.toLocaleString('en-US');
@@ -932,7 +934,7 @@ function renderAnalytics() {
             `<div class="subh">الأصناف الأكثر مبيعًا</div>` +
             (ins.items_available
                 ? `<div class="tblwrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>عدد الطلبات المتضمنة للصنف</th><th>الإيراد (ر.س)</th></tr></thead><tbody>` +
-                  ins.best_sellers.map((x) => `<tr><td>${escHtml(x.name)}</td><td>${x.qty}</td><td>${x.orders}</td><td>${fmt(x.revenue)}</td></tr>`).join('') + `</tbody></table></div>`
+                  ins.best_sellers.map((x) => `<tr><td data-no-i18n>${escHtml(x.name)}</td><td>${x.qty}</td><td>${x.orders}</td><td>${fmt(x.revenue)}</td></tr>`).join('') + `</tbody></table></div>`
                 : `<div class="demonote">بيانات أصناف الطلبات غير متاحة بعد من المنصات المرتبطة؛ لذلك لا تُعرض بيانات غير موثقة. عند توافر أصناف الطلبات من أي منصة، ستظهر هنا تلقائيًا مرتبة حسب الأكثر مبيعًا.</div>`);
     } else if (anTab === 'sales') {
         h = `<div class="tblwrap"><table><thead><tr><th>المنصة</th><th>المصدر</th><th>المبيعات قبل خصم العمولة</th><th>نسبة العمولة (%)</th><th>بعد خصم العمولة</th><th>متوسط الطلب</th></tr></thead><tbody>${perAppTable(d, [(v) => fmt(v.gross), (v) => v.commission_pct === null ? '<span class="mut">-</span>' : v.commission_pct, (v) => v.net === null ? '<span class="mut">-</span>' : fmt(v.net), (v) => fmt(v.avg_orders)])}</tbody><tfoot><tr><td><b>الإجمالي</b></td><td></td><td><b>${fmt(t.gross)}</b></td><td></td><td>${t.net === null ? '<span class="mut">أدخل نسبة العمولة لعرض الصافي</span>' : `<b>${fmt(t.net)}</b>${t.net_partial ? ' <span class="mut">(جزئي: للمنصات ذات النسبة المدخلة فقط)</span>' : ''}`}</td><td><b>${fmt(t.avg_orders)}</b></td></tr></tfoot></table></div>` +
@@ -1031,7 +1033,7 @@ function apiForm(p, acc) {
     const opts = Object.entries(CONTRACT_AR).map(([v, ar]) => `<option value="${v}" ${v===c?'selected':''}>${ar}</option>`).join('');
     return `<div class="api-form">
       <div><label>حالة التعاقد</label><select id="contract-${p}">${opts}</select></div>
-      <div><label>وضع التشغيل</label><select id="mode-${p}"><option value="live" ${cfg.mode!=='mock'?'selected':''}>الوضع الالوضع الرسمي</option><option value="mock" ${cfg.mode==='mock'?'selected':''}>الوضع البيانات تجريبية (Mock)</option></select></div>
+      <div><label>وضع التشغيل</label><select id="mode-${p}"><option value="live" ${cfg.mode!=='mock'?'selected':''}>الوضع الرسمي</option><option value="mock" ${cfg.mode==='mock'?'selected':''}>الوضع التجريبي (Mock)</option></select></div>
       <div><label>Merchant / Chain / Branch ID</label><input id="u-${p}" autocomplete="off" value="${escHtml(acc?.merchant_id || '')}" dir="ltr"></div>
       <div><label>API Key / Client ID</label><input id="k-${p}" type="password" autocomplete="off" dir="ltr" placeholder="لا يظهر بعد الحفظ"></div>
       <div><label>API Secret / Client Secret</label><input id="p-${p}" type="password" autocomplete="off" dir="ltr" placeholder="لا يظهر بعد الحفظ"></div>
@@ -1042,7 +1044,7 @@ function apiForm(p, acc) {
       <div><label>مسار إرسال إعدادات العمليات (Ops Push Path)</label><input id="opspath-${p}" autocomplete="off" dir="ltr" value="${escHtml(cfg.ops_path || '')}" placeholder="/ops"></div>
       <div class="wide"><label>سر إشعارات الويب (Webhook Secret) — اختياري</label><input id="wh-${p}" type="password" autocomplete="off" dir="ltr" placeholder="لا يظهر بعد الحفظ"></div>
       <div class="wide"><button class="small" data-p="${p}">حفظ إعدادات الربط</button></div>
-    </div><div class="mut">تُحفظ المفاتيح مشفرة ولا تظهر بعد الحفظ. عند إدخال مفاتيح ربط مكتملة تبدأ المزامنة فورًا ثم تتكرر تلقائيًا كل 10 دقائق. أما الوضع البيانات تجريبية (Mock) فيعمل دون اتصال بالشبكة.</div>`;
+    </div><div class="mut">تُحفظ المفاتيح مشفرة ولا تظهر بعد الحفظ. عند إدخال مفاتيح ربط مكتملة تبدأ المزامنة فورًا ثم تتكرر تلقائيًا كل 10 دقائق. أما الوضع التجريبي (Mock) فيعمل دون اتصال بالشبكة.</div>`;
 }
 async function loadOps(){const brand=currentBrand;$('opsOpen').value='1';$('opsMenu').value='1';$('opsMsg').textContent='';try{const r=await api(`/api/brands/${brand}/ops-config`);if(currentBrand!==brand||r.error)return;$('opsOpen').value=r.ops.branch_open===false?'0':'1';$('opsMenu').value=r.ops.menu_sync===false?'0':'1';}catch(e){}}
 document.addEventListener('click',async(e)=>{if(e.target.id!=='opsSave')return;if(!currentBrand){$('opsMsg').textContent='اختر علامة تجارية أولًا.';return;}e.target.disabled=true;try{const r=await api(`/api/brands/${currentBrand}/ops-config`,{method:'POST',body:JSON.stringify({auto_accept:true,branch_open:$('opsOpen').value==='1',menu_sync:$('opsMenu').value==='1'})});$('opsMsg').textContent=r.error?('تعذر الحفظ: '+apiErrText(r)):('تم الحفظ — '+propagationText(r.propagation));}catch{$('opsMsg').textContent='تعذر الحفظ. تحقق من الاتصال وحاول مجددًا.';}finally{e.target.disabled=false;}});
@@ -1199,7 +1201,7 @@ function menuRow(m) {
         : m.stock_quantity <= 0 ? ' <span class="demobadge">نفد المخزون — المتبقي 0</span>'
         : m.stock_quantity <= threshold ? ` <span class="demobadge">يقترب من النفاد — المتبقي ${escHtml(m.stock_quantity)}</span>`
         : ` <span class="mut">المتبقي ${escHtml(m.stock_quantity)}</span>`;
-    div.innerHTML = `<span>${img}${escHtml(m.name_ar)} <span class="price">${escHtml(m.price)} ر.س</span>${m.draft ? ' <span class="demobadge">لم يصل بعد إلى جميع المنصات</span>' : ''}${m.available === false ? ' <span class="demobadge">موقوف</span>' : ''}${stockBadge}${desc}${st}</span>`;
+    div.innerHTML = `<span>${img}<span data-no-i18n>${escHtml(m.name_ar)}</span> <span class="price">${escHtml(m.price)} ر.س</span>${m.draft ? ' <span class="demobadge">لم يصل بعد إلى جميع المنصات</span>' : ''}${m.available === false ? ' <span class="demobadge">موقوف</span>' : ''}${stockBadge}${desc}${st}</span>`;
     const stockBox = document.createElement('span');
     stockBox.innerHTML = `<label class="mut">الكمية <input type="number" min="0" step="1" style="width:70px" value="${tracked ? escHtml(m.stock_quantity) : ''}" placeholder="بدون تتبع"></label>
       <label class="mut">التنبيه عند بلوغ <input type="number" min="0" step="1" style="width:55px" value="${escHtml(threshold)}"></label>
@@ -1212,7 +1214,7 @@ function menuRow(m) {
             stock_quantity: qtyIn.value === '' ? null : Number(qtyIn.value),
             low_stock_threshold: thrIn.value === '' ? 5 : Number(thrIn.value),
             low_stock_alert_enabled: alertIn.checked }) });
-        if (r.error) { alert('تعذر حفظ بيانات المخزون: ' + r.error); return; }
+        if (r.error) { alert(translateString('تعذر حفظ بيانات المخزون: ') + r.error); return; }
         selectBrand(currentBrand);
     };
     stockBox.appendChild(saveStock);
@@ -1230,8 +1232,8 @@ function menuRow(m) {
     const editBtn = document.createElement('button');
     editBtn.className = 'small ghost'; editBtn.textContent = 'تعديل الاسم/السعر';
     editBtn.onclick = async () => {
-        const name = prompt('اسم المنتج:', m.name_ar); if (name === null) return;
-        const price = prompt('السعر (ر.س):', m.price); if (price === null) return;
+        const name = prompt(translateString('اسم المنتج:'), m.name_ar); if (name === null) return;
+        const price = prompt(translateString('السعر (ر.س):'), m.price); if (price === null) return;
         if (!name.trim() || !(Number(price) >= 0)) { showToast('أدخل اسمًا وسعرًا صحيحين.'); return; }
         const r = await api(`/api/brands/${currentBrand}/menu/${m.id}`, { method: 'PATCH', body: JSON.stringify({ name_ar: name.trim(), price: Number(price) }) }).catch(() => ({}));
         showToast(r.error ? 'تعذر تعديل المنتج: ' + apiErrText(r) : 'تم تعديل المنتج وإرسال التحديث إلى المنصات.');
@@ -1241,7 +1243,7 @@ function menuRow(m) {
     const delBtn = document.createElement('button');
     delBtn.className = 'small ghost'; delBtn.textContent = 'حذف';
     delBtn.onclick = async () => {
-        if (!confirm('هل ترغب في حذف هذا المنتج من تحكّم؟')) return;
+        if (!confirm(translateString('هل ترغب في حذف هذا المنتج من تحكّم؟'))) return;
         const r = await api(`/api/brands/${currentBrand}/menu/${m.id}`, { method: 'DELETE' }).catch(() => ({}));
         showToast(r.error ? 'تعذر حذف المنتج: ' + apiErrText(r) : 'تم حذف المنتج.');
         selectBrand(currentBrand);
@@ -1453,7 +1455,7 @@ function renderOffers(offers) {
     for (const o of offers) {
         const div = document.createElement('div');
         div.className = 'row';
-        div.innerHTML = `<span>${escHtml(o.title_ar)} <span class="price">خصم ${o.discount_pct}%</span><span class="mut">${offerPropagationText(o.platform_status)}</span></span>`;
+        div.innerHTML = `<span><span data-no-i18n>${escHtml(o.title_ar)}</span> <span class="price">خصم ${o.discount_pct}%</span><span class="mut">${offerPropagationText(o.platform_status)}</span></span>`;
         const btn = document.createElement('button');
         btn.className = 'small ' + (o.active ? 'off' : 'onb');
         btn.textContent = o.active ? 'إيقاف العرض' : 'تفعيل العرض';
@@ -1467,7 +1469,7 @@ function renderOffers(offers) {
         const del = document.createElement('button');
         del.className = 'small ghost'; del.textContent = 'حذف العرض';
         del.onclick = async () => {
-            if (!confirm('هل ترغب في حذف هذا العرض؟')) return;
+            if (!confirm(translateString('هل ترغب في حذف هذا العرض؟'))) return;
             const r = await api(`/api/brands/${currentBrand}/offers/${o.id}`, { method: 'DELETE' }).catch(() => ({}));
             showToast(r.error ? 'تعذر حذف العرض: ' + apiErrText(r) : 'تم حذف العرض.');
             selectBrand(currentBrand);
@@ -1512,7 +1514,7 @@ function renderInventoryAlerts() {
     const el = $('inventoryAlerts');
     if (!el) return;
     el.innerHTML = inventoryAlertsData.map((a) =>
-        `<div class="warnnote">${a.kind === 'out_of_stock' ? '⛔ نفد المخزون' : '⚠ يقترب من النفاد'} · ${escHtml(a.name_ar)} · المتبقي ${escHtml(a.remaining)} (التنبيه عند ${escHtml(a.threshold)}) — حدّث الكمية من قسم قائمة الطعام والمنتجات.</div>`).join('');
+        `<div class="warnnote">${a.kind === 'out_of_stock' ? '⛔ نفد المخزون' : '⚠ يقترب من النفاد'} · <span data-no-i18n>${escHtml(a.name_ar)}</span> · المتبقي ${escHtml(a.remaining)} (التنبيه عند ${escHtml(a.threshold)}) — حدّث الكمية من قسم قائمة الطعام والمنتجات.</div>`).join('');
 }
 function renderOrderAlerts() {
     const el = $('orderAlerts');
@@ -1590,7 +1592,7 @@ function renderInvoiceDoc() {
         ? 'لم يُحتسب الصافي: لم تُدخل نسبة عمولة المنصة بعد.'
         : (t.net_partial ? 'الصافي جزئي: محسوب فقط للتطبيقات التي أُدخلت نسبتها.' : '');
     $('invoicePrint').innerHTML = `<div class="invoice-doc">
-      <div class="inv-head"><div><h3>${title}</h3><div class="mut">${escHtml(b.name_ar || '')} · منصة تحكّم للتجار</div></div>
+      <div class="inv-head"><div><h3>${title}</h3><div class="mut"><span data-no-i18n>${escHtml(b.name_ar || '')}</span> · منصة تحكّم للتجار</div></div>
       <div class="mut">الفترة: ${invData.from} إلى ${invData.to}<br>تاريخ الإصدار: ${new Date().toLocaleDateString('ar-EG', { timeZone: 'Asia/Riyadh' })}</div></div>
       <div class="tblwrap"><table><thead><tr><th>المنصة</th><th>الطلبات المكتملة</th><th>المبيعات قبل خصم العمولة (ر.س)</th><th>نسبة عمولة المنصة</th><th>مبلغ العمولة (ر.س)</th><th>صافي المبيعات بعد العمولة (ر.س)</th><th>الطلبات الملغاة</th></tr></thead>
       <tbody>${rows.map(invRow).join('')}</tbody></table></div>
@@ -1625,10 +1627,10 @@ $('invCsv').onclick = () => {
 $('renameBtn').onclick = async () => {
     const b = brands.find((x) => x.id === currentBrand);
     if (!b) return;
-    const name = prompt('اسم العلامة التجارية الجديدة:', b.name_ar);
+    const name = prompt(translateString('اسم العلامة التجارية الجديدة:'), b.name_ar);
     if (!name || !name.trim() || name.trim() === b.name_ar) return;
     if (brands.some((x) => x.id !== b.id && x.name_ar.trim().toLowerCase() === name.trim().toLowerCase())
-        && !confirm('توجد علامة تجارية أخرى بالاسم نفسه. هل ترغب في المتابعة؟')) return;
+        && !confirm(translateString('توجد علامة تجارية أخرى بالاسم نفسه. هل ترغب في المتابعة؟'))) return;
     const r = await api(`/api/brands/${currentBrand}`, { method: 'PATCH', body: JSON.stringify({ name_ar: name.trim() }) }).catch(() => ({}));
     if (r.error) { showToast('تعذر تغيير الاسم: ' + apiErrText(r)); return; }
     showToast('تم تغيير اسم العلامة التجارية.');
@@ -1639,13 +1641,13 @@ $('renameBtn').onclick = async () => {
 
 /* ---- Clients & licensing ---- */
 const licStateAr = (st) => st === 'active' ? 'نشط' : st === 'suspended' ? 'موقوف' : 'منتهي';
-const fmtDate = (v) => v ? new Date(v).toLocaleDateString(lang === 'en' ? 'en-GB' : 'ar-EG') : 'بدون انتهاء';
+const fmtDate = (v) => v ? new Date(v).toLocaleDateString(lang === 'en' ? 'en-GB' : 'ar-EG') : (lang === 'en' ? 'No Expiry Date' : 'بدون انتهاء');
 function renderMyLicense(me) {
     const lic = me.license || {};
     const terms = `<div class="subh">شروط الاستخدام</div>
       <div class="mut">هذا الترخيص خاص بالمطعم/العميل المسمى في الحساب فقط. ممنوع إعادة بيع الحساب أو مشاركته أو نقله لطرف آخر، وممنوع استخدام تحكم لمطعم غير المرخص له. يحق لإدارة تحكم إيقاف الترخيص عند المخالفة أو انتهاء مدة الاشتراك.</div>`;
     $('licenseCard').innerHTML = `
-      <div class="row"><span>المطعم المرخص</span><b>${escHtml(lic.restaurant_name || me.name || '-')}</b></div>
+      <div class="row"><span>المطعم المرخص</span><b data-no-i18n>${escHtml(lic.restaurant_name || me.name || '-')}</b></div>
       <div class="row"><span>حالة الترخيص</span><span class="status lic-${escHtml(lic.state || 'active')}">${licStateAr(lic.state)}</span></div>
       <div class="row"><span>تاريخ انتهاء الترخيص</span><b>${fmtDate(lic.expires_at)}</b></div>
       <div class="row"><span>العلامات التجارية</span><b>دون حد أقصى</b></div>
@@ -1708,7 +1710,7 @@ function renderClients() {
     document.querySelectorAll('#clientList [data-lic], #archiveActions [data-lic]').forEach((btn) => btn.onclick = async () => {
         const id = btn.dataset.id, act = btn.dataset.lic;
         if (act === 'delete' && !confirm(lang === 'en' ? 'Delete this client and all their data?' : 'حذف العميل وكل بياناته نهائيًا؟')) return;
-        if (act === 'suspend' && !confirm(lang === 'en' ? 'Suspend License this client license?' : 'إيقاف ترخيص هذا العميل؟')) return;
+        if (act === 'suspend' && !confirm(lang === 'en' ? 'Suspend this client’s license?' : 'إيقاف ترخيص هذا العميل؟')) return;
         btn.disabled = true;
         let r;
         try {
@@ -1776,7 +1778,7 @@ $('clCreate').onclick = async () => {
 /* ---- Arabic / English dashboard ---- */
 const I18N = [
 ['تَحكُّم منصة التاجر','Tahakkum Merchant Platform'],['تَحكُّم','Tahakkum'],['منصة التاجر','Merchant Platform'],
-['منصة موحدة لإدارة منصات التوصيل عبر واجهات برمجة التطبيقات الرسمية (API): الطلبات والمبيعات والفواتير والتقارير من مكان واحد، دون الحاجة إلى تسجيل الدخول إلى بوابات متعددة.','Secure access to your metrics, orders, and menu in one place.'],
+['منصة موحدة لإدارة منصات التوصيل عبر واجهات برمجة التطبيقات الرسمية (API): الطلبات والمبيعات والفواتير والتقارير من مكان واحد، دون الحاجة إلى تسجيل الدخول إلى بوابات متعددة.','A unified platform for managing delivery platforms through their official APIs: orders, sales, invoices, and reports in one place, without signing in to multiple portals.'],
 ['البريد الإلكتروني أو اسم المستخدم','Email or username'],['كلمة المرور','Password'],['إظهار','Show'],['إخفاء','Hide'],
 ['نسيت كلمة المرور؟','Forgot your password?'],['البريد الإلكتروني لحساب العميل','Client account email'],['إرسال رابط استعادة كلمة المرور','Send password reset link'],
 ['تعيين كلمة مرور جديدة','Set a new password'],['حفظ كلمة المرور الجديدة','Save new password'],['رابط استعادة كلمة المرور','Password reset link'],
@@ -1807,17 +1809,17 @@ const I18N = [
 ['المبيعات اليومية (جميع المنصات)','Daily Sales (All Platforms)'],['مكتمل','Completed'],['نسبة الإلغاء','Cancellation Rate'],['قيمة الالطلبات الملغاة','Cancelled Order Value'],
 ['الطلبات حسب الساعة','Orders by Hour'],['الطلبات حسب اليوم','Orders by Day of Week'],['الحالات:','Order Statuses:'],
 ['مدة التحضير والتوصيل غير متاحة؛ إذ لا توفرها المنصات عبر واجهة برمجة التطبيقات الحالية.','Preparation and delivery times are unavailable because the platforms do not provide them through the current API.'],
-['جميع المنصات','All Platforms'],['جميع الحالات','All Statuses'],['ابحث برقم الطلب...','Search by orders number…'],
+['جميع المنصات','All Platforms'],['جميع الحالات','All Statuses'],['ابحث برقم الطلب...','Search by order number…'],
 ['رقم','Order Number'],['الحالة','Status'],['القيمة','Amount'],['الوقت','Time'],
-['طلب فعلي في الفترة (يُعرض أحدث','actual orders in the selected period (showing the latest'],['طلب؛ مرّر المؤشر فوق الرقم لعرضه كاملًا)','orders; hover over an orders number to view it in full)'],
+['طلب فعلي في الفترة (يُعرض أحدث','actual orders in the selected period (showing the latest'],['طلب؛ مرّر المؤشر فوق الرقم لعرضه كاملًا)','orders; hover over an order number to view it in full)'],
 ['عملاء فريدون','Unique Customers'],['عملاء جدد','New Customers'],['عائدون','Returning Customers'],['طلبوا أكثر من مرة','Ordered More Than Once'],
 ['لا تُحفظ الأسماء أو أرقام الهواتف؛ يُحفظ معرّف مجهول ومشفّر لكل عميل فقط.','Names and phone numbers are not stored; only an anonymized, hashed identifier is retained for each customer.'],
-['بيانات فعلية (لا توجد طلبات في الفترة)','Actual Data (No Orders in Period)'],['بيانات فعلية','Real'],['بيانات تجريبية','Sample Data'],['غير مرتبط','Not Connected'],
+['بيانات فعلية (لا توجد طلبات في الفترة)','Actual Data (No Orders in Period)'],['بيانات فعلية','Actual Data'],['بيانات تجريبية','Sample Data'],['غير مرتبط','Not Connected'],
 ['نشط','Active'],['الربط قيد الإعداد','Connection Pending'],['يتطلب الإعداد','Setup Required'],['يحتاج رمز تحقق','Verification Code Required'],['غير نشط','Inactive'],
 ['آخر مزامنة:','Last Synchronization:'],['لم تتم أي مزامنة بعد','No Synchronization Yet'],['تمت مزامنة','Synchronized'],
 ['المزامنة الآن','Synchronize Now'],['إلغاء ربط المنصة','Disconnect Platform'],['حالة التعاقد وإعدادات الربط','Contract Status and API Settings'],
-['تُحفظ المفاتيح مشفرة ولا تظهر بعد الحفظ. عند إدخال مفاتيح ربط مكتملة تبدأ المزامنة فورًا ثم تتكرر تلقائيًا كل 10 دقائق. أما الوضع البيانات تجريبية (Mock) فيعمل دون اتصال بالشبكة.','Keys are stored in encrypted form and are never displayed after saving. When complete API credentials are entered, synchronization starts immediately and then repeats automatically every 10 minutes. Simulation mode (Mock) operates without network calls.'],
-['قبل خصم العمولة','Before Commission'],['الطلبات الملغاة اليوم:','Cancelled Orders Today:'],['من','of'],['مستبعد من مبيعات اليوم.','excluded from today’s sales.'],
+['تُحفظ المفاتيح مشفرة ولا تظهر بعد الحفظ. عند إدخال مفاتيح ربط مكتملة تبدأ المزامنة فورًا ثم تتكرر تلقائيًا كل 10 دقائق. أما الوضع التجريبي (Mock) فيعمل دون اتصال بالشبكة.','Keys are stored in encrypted form and are never displayed after saving. When complete API credentials are entered, synchronization starts immediately and then repeats automatically every 10 minutes. Simulation mode (Mock) operates without network calls.'],
+['قبل خصم العمولة','Before Commission'],['الطلبات الملغاة اليوم:','Cancelled Orders Today:'],['من','From'],['مستبعد من مبيعات اليوم.','excluded from today’s sales.'],
 ['مبيعات آخر 7 أيام:','Sales in the Last 7 Days:'],['الطلبات الملغاة (آخر 6 أشهر)','Cancelled Orders (Last 6 Months)'],
 ['لا توجد طلبات ملغاة.','No cancelled orders.'],['طلب ملغى بقيمة','cancelled orders valued at'],['طلب','orders'],
 ['قائمة الطعام','Menu'],['اسم المنتج','Product name'],['السعر (ر.س)','Price (SAR)'],['إيقاف المنتج','Deactivate Product'],['تفعيل المنتج','Activate Product'],
@@ -1827,12 +1829,12 @@ const I18N = [
 ['الأسبوع','Week'],['تحميل PDF','Download PDF'],['لا توجد مبيعات اليوم بعد.','No sales have been recorded today yet.'],
 ['جميع الأرقام بتوقيت السعودية وتشمل البيانات الفعلية فقط؛ ويقصد بـ«الطلبات» الطلبات المكتملة، بينما تُعرض الطلبات الملغاة منفصلة.','All figures use Saudi Arabia time and include actual data only. “Orders” refers to completed orders; cancelled orders are shown separately.'],
 ['الفترة:','Period:'],['مقارنة بالفترة السابقة','compared with the previous period'],['الطلبات','Orders'],
-['مزامنة','Synchronization for'],['غير نشطة','is suspended'],['آخر مزامنة ناجحة:','Last Successful Synchronization:'],['غير معروف','Unknown'],
+['مزامنة','Synchronization'],['غير نشطة','Inactive'],['آخر مزامنة ناجحة:','Last Successful Synchronization:'],['غير معروف','Unknown'],
 ['الأرقام المعروضة لهذه المنصة قد لا تشمل الطلبات الأحدث.','Figures for this platform may not include the most recent orders.'],
 ['الحساب يطلب رمز تحقق','The account requires a verification code'],['تعذر الوصول للبوابة','The platform portal is unreachable'],['البوابة رفضت بسبب كثرة المحاولات','The platform portal has temporarily rate-limited requests'],
 ['انتهت الجلسة','The session has expired'],['حدث خطأ داخلي في عملية الربط','An internal integration error occurred'],
 ['تغيير كلمة المرور','Change Password'],['بعد حفظ كلمة المرور، سيُطلب منك تسجيل الدخول مجددًا.','After saving your password, you will be asked to sign in again.'],
-['كلمة المرور الحالية','Current Password'],['كلمة المرور الجديدة (١٠ أحرف على الأقل)','New Password (at least 16 characters)'],['تأكيد كلمة المرور الجديدة','Confirm New Password'],
+['كلمة المرور الحالية','Current Password'],['كلمة المرور الجديدة (١٠ أحرف على الأقل)','New Password (at least 10 characters)'],['تأكيد كلمة المرور الجديدة','Confirm New Password'],
 ['حفظ كلمة المرور','Save Password'],['إلغاء','Cancel'],
 ['تم تغيير كلمة المرور بنجاح. يرجى تسجيل الدخول باستخدام كلمة المرور الجديدة.','Password changed. Sign in with your new password.'],
 ['العملاء والتراخيص','Clients and Licenses'],['ترخيص الحساب وشروط الاستخدام','Account License and Terms of Use'],
@@ -1850,11 +1852,11 @@ const I18N = [
 ['بيانات محفوظة','Archived Data'],['بيانات سابقة محفوظة ولا تظهر في قائمة العملاء المرخّصين. للوصول إليها عند الحاجة، أعد تعيين كلمة مرور الحساب ثم سجّل الدخول باستخدامه.','Archived data does not appear in the licensed-client list. To access it when needed, reset the account password and sign in using that account.'],['كلمة مرور جديدة لحساب البيانات المحفوظة','New Password for the saved-data account'],
 ['علاماتك التجارية السابقة وبياناتها محفوظة هنا. للوصول لها: اضغط «كلمة مرور جديدة» ثم سجّل الدخول ببريد هذا الحساب وكلمة المرور الجديدة.','Your previous brands and their data are saved here. To access them, select “New Password”, then sign in with this account email and the new password.'],
 ['المسؤول:','Contact:'],['تسجيل الدخول:','Sign-in Email:'],['تاريخ الانتهاء:','Expiry Date:'],['العلامات التجارية:','Brands:'],['ملاحظات:','Notes:'],
-['إعادة تفعيل','Reactivate'],['إيقاف','Suspend License'],['تجديد سنة','Renew for One Year'],['كلمة مرور جديدة','New Password'],['حذف العميل','Delete Client'],
+['إعادة تفعيل','Reactivate'],['إيقاف','Suspend'],['تجديد سنة','Renew for One Year'],['كلمة مرور جديدة','New Password'],['حذف العميل','Delete Client'],
 ['المطعم المرخص','Licensed Restaurant'],['حالة الترخيص','License status'],['تاريخ انتهاء الترخيص','License Expiry Date'],['العلامات التجارية','Brands'],['دون حد أقصى','No Maximum Limit'],
 ['شروط الاستخدام','Terms of Use'],['تسجيل دخول المالك','Owner Sign-in'],['أوافق على شروط الاستخدام','I Agree to the Terms of Use'],['تمت الموافقة على الشروط.','The Terms Have Been Accepted.'],
 ['هذا الترخيص خاص بالمطعم/العميل المسمى في الحساب فقط. ممنوع إعادة بيع الحساب أو مشاركته أو نقله لطرف آخر، وممنوع استخدام تحكم لمطعم غير المرخص له. يحق لإدارة تحكم إيقاف الترخيص عند المخالفة أو انتهاء مدة الاشتراك.','This license applies solely to the restaurant or client named on the account. Reselling, sharing, or transferring the account is prohibited, as is using Tahakkum for a restaurant not covered by the license. Tahakkum management may suspend the license in the event of a violation or upon expiry of the subscription term.'],
-['بدون انتهاء','No Expiry Date'],['موقوف','Suspend Licenseed'],['منتهي','Expired'],
+['بدون انتهاء','No Expiry Date'],['موقوف','Suspended'],['منتهي','Expired'],
 ['بيانات تسجيل دخول العميل — البريد الإلكتروني:','Client sign-in details — email:'],['كلمة المرور الأولية (تظهر مرة واحدة — زوّد العميل بها):','Initial password (displayed once — provide it to the client):'],
 ['اسم المطعم والبريد الإلكتروني لتسجيل الدخول مطلوبان.','The restaurant name and sign-in email are required.'],['هذا البريد مستخدم من قبل.','This email address is already in use.'],
 ['تعذر إنشاء العميل. راجع البيانات.','The client account could not be created. Please review the details.'],
@@ -1863,7 +1865,7 @@ const I18N = [
 ['الأصناف الأكثر مبيعًا وصافي المبيعات','Best-Selling Items and Net Sales'],['المنصة الأعلى من حيث عدد الطلبات','Platform With the Most Orders'],['المنصة الأعلى من حيث المبيعات','Platform With the Highest Sales'],['المنصة الأعلى من حيث صافي المبيعات بعد العمولة','Platform With the Highest Net Sales After Commission'],['أعلى هامش لصافي المبيعات بعد العمولة','Highest Net Sales Margin After Commission'],['مقارنة المنصات: صافي المبيعات وقيمة الطلبات الملغاة','Platform Comparison: Net Sales and Cancelled Order Value'],['حصة الطلبات (%)','Share of Orders (%)'],['مبلغ العمولة','Commission Amount'],['صافي المبيعات بعد العمولة','Net Sales After Commission'],['هامش الصافي (%)','Net Margin (%)'],['الصافي لكل طلب','Net Sales per Order'],['قيمة الطلبات الملغاة','Cancelled Order Value'],['الأصناف الأكثر مبيعًا','Best-Selling Items'],['الصنف','Item'],['الكمية','Quantity'],['عدد الطلبات المتضمنة للصنف','Orders Containing Item'],['الإيراد (ر.س)','Revenue (SAR)'],['أدخل نسبة العمولة','Enter Commission Rate'],['أعلى إلغاء:','Highest Cancellation Rate:'],['بيانات أصناف الطلبات غير متاحة بعد من المنصات المرتبطة؛ لذلك لا تُعرض بيانات غير موثقة. عند توافر أصناف الطلبات من أي منصة، ستظهر هنا تلقائيًا مرتبة حسب الأكثر مبيعًا.','Item-level order data is not yet available from the connected platforms, so no unverified data is shown. When item data becomes available, items will appear here automatically, ranked by sales volume.'],
 
 ['نبذة عن تحكّم','About Tahakkum'],
-['يجمع تحكّم منصات التوصيل الست — هنقرستيشن، جاهز، تويو، كيتا، نينجا، وذا شيفز — في واجهة واحدة لإدارة علامات تجارية متعددة ومقارنة أدائها. بعد إتمام التعاقد مع كل منصة واستلام مفاتيح الربط الرسمية، يمكنك متابعة الطلبات مع القبول التلقائي، وإدارة قائمة الطعام والعروض وإعدادات العمليات والمخزون من مكان واحد وإرسال التحديثات إلى المنصات، وربط الطلبات بنظام نقطة البيع عند توافر التعاقد والوثائق الفنية، ومراجعة المبيعات ونسب العمولة والفواتير والتقارير. لا يبدأ الربط الفعلي بأي منصة قبل اكتمال تعاقدها ومفاتيحها ومساراتها المؤكدة.','Tahakkum brings six delivery platforms—HungerStation, Jahez, ToYou, Keeta, Ninja, and The Chefz—into one interface for managing multiple brands and comparing their performance. After contracting with each platform and receiving its official API credentials, you can monitor orders with automatic acceptance; manage the menu, offers, operations settings, and inventory in one place and send updates to the platforms; connect orders to your point-of-sale system when the required contract and technical documentation are available; and review sales, commission rates, invoices, and reports. Live integration with a platform does not begin until its contract, credentials, and confirmed API paths are complete.'],
+['يجمع تحكّم منصات التوصيل الست — هنقرستيشن، جاهز، تويو، كيتا، نينجا، وذا شيفز — في واجهة واحدة لإدارة علامات تجارية متعددة ومقارنة أدائها. بعد إتمام التعاقد مع كل منصة واستلام مفاتيح الربط الرسمية، يمكنك متابعة الطلبات مع القبول التلقائي، وإدارة قائمة الطعام والعروض وإعدادات العمليات والمخزون من مكان واحد وإرسال التحديثات إلى المنصات، وربط الطلبات بنظام نقطة البيع عند توافر التعاقد والوثائق الفنية، ومراجعة المبيعات ونسب العمولة والفواتير والتقارير. لا يبدأ الربط الفعلي بأي منصة قبل اكتمال تعاقدها ومفاتيحها ومساراتها المؤكدة.','The platform brings together all six food delivery platforms, HungerStation, Jahez, ToYou, Keeta, Ninja, and The Chefz, into a single unified interface, enabling centralized management of multiple brands and performance comparison across all platforms. Once the necessary agreements with each platform are finalized and the official integration credentials are obtained, the system will allow you to: Monitor incoming orders with automatic order acceptance. Manage menus, promotions, operational settings, and inventory from one centralized dashboard. Push updates and changes directly to the connected platforms. Integrate orders with the Point of Sale (POS) system, subject to the availability of the required agreements and technical documentation. Track sales, commission rates, invoices, and performance reports across all platforms. Integration Readiness: No actual integration with any platform will begin until the relevant commercial agreement is completed, official integration credentials are provided, and the required integration endpoints and technical specifications are verified.'],
 ['تسجيل دخول المالك','Owner Sign-in'],['البريد الإلكتروني لحساب العميل','Client Account Email'],['إرسال رابط استعادة كلمة المرور','Send Password Reset Link'],
 ['الموافقة وتسجيل الدخول','Agree and Sign In'],['مركز العمليات','Operations Center'],['نظام نقطة البيع (POS)','Point of Sale (POS)'],
 ['العلامة التجارية الحالية','Current Brand'],['اسم العلامة التجارية الجديدة','New Brand Name'],['إضافة علامة تجارية','Add Brand'],['مقارنة العلامات التجارية','Brand Comparison'],
@@ -1921,17 +1923,255 @@ const I18N = [
 ['حذف العميل وكل بياناته نهائيًا؟','Delete this client and all associated data permanently?'],
 ['إيقاف ترخيص هذا العميل؟','Suspend this client license?'],
 ['إنشاء حسابات العملاء متاح للمالك فقط. يرجى تسجيل الدخول بحساب المالك.','Client account creation is available to the owner only. Please sign in with the owner account.'],
+['تحكّم','Tahakkum'],['تحكم','Tahakkum'],['إدارة منصات التوصيل من واجهة واحدة','Manage delivery platforms from one interface'],
+['نظام نقطة البيع','Point of Sale'],['ربط نظام نقطة البيع','Point-of-Sale Integration'],
+['أحرف على الأقل، أو اتركها فارغة للإنشاء التلقائي','At least 8 characters, or leave blank to generate automatically'],
+['أشهر','months'],['إنشاء العميل والترخيص','Create Client and License'],['تصدير المقارنة بصيغة CSV','Export Comparison as CSV'],
+['نظرة موحدة على عمليات جميع المنصات: حالة الطلبات، ومتوسط قيمة السلة، والإلغاءات، والتقييمات، وتوافر قائمة الطعام، وساعات العمل، والحملات، ومطابقة التحويلات. تظهر البيانات غير المتاحة عبر واجهة برمجة التطبيقات بصفتها «بانتظار التعاقد»، ولا تُعرض أي أرقام تقديرية غير موثقة.','A unified view of operations across all platforms: order status, average basket value, cancellations, ratings, menu availability, opening hours, campaigns, and transfer reconciliation. Data that is unavailable through the API is shown as “Awaiting Contract”; no unverified estimates are displayed.'],
+['مفعّلة','Enabled'],['موقوفة','Disabled'],['مفعّل','Enabled'],['الوضع التجريبي','Simulation Mode'],['الوضع الرسمي','Live Mode'],
+['يستقبل تحكّم طلبات المنصات ويرسلها إلى نظام نقطة البيع، ثم يستقبل تحديثات حالة الطلب منه. يتطلب التفعيل الرسمي التعاقد مع مزود نظام نقطة البيع والحصول على وثائقه الفنية، ويمكن استخدام الوضع التجريبي للاختبار.','Tahakkum receives platform orders and sends them to the point-of-sale system, then receives order-status updates from it. Live activation requires a contract with the POS provider and its technical documentation; simulation mode can be used for testing.'],
+['الربط عبر واجهة برمجة التطبيقات','API Integration'],['واجهة برمجة التطبيقات','API'],
+['لكل منصة تعاقد ومفاتيح ربط خاصة بها. لا تُستخدم بيانات تسجيل الدخول إلى بوابات المنصات. حدّد حالة التعاقد، وستُحفظ المفاتيح مشفرة بعد استلامها.','Each platform has its own contract and API credentials. Platform portal sign-in details are never used. Set the contract status; credentials are stored in encrypted form once received.'],
+['اختر الفترة، ثم اطبع فاتورة كل منصة على حدة أو الفاتورة المجمعة لجميع المنصات. يفتح زر الطباعة نافذة طباعة المتصفح، ومنها يمكنك الحفظ بصيغة PDF.','Select a period, then print each platform invoice separately or the combined invoice for all platforms. The print button opens your browser’s print dialog, where you can save the invoice as a PDF.'],
+['تصدير','Export'],['المنصة','Platform'],['منصة','platform'],['مثال:','Example:'],
+['اختر منصة وأدخل نسبة عمولة جديدة لاحتساب الفرق بناءً على مبيعات الفترة المحددة أعلاه.','Select a platform and enter a new commission rate to calculate the difference based on sales for the period selected above.'],
+['طباعة / حفظ','Print / Save'],['التقارير الأسبوعية','Weekly Reports'],['الأسبوعية','Weekly'],
+['أدخل جميع المنتجات هنا صفًا تلو الآخر، ثم اختر','Enter all products here, one row at a time, then select'],
+['لنشرها دفعة واحدة على المنصات المتعاقد معها. يمكنك أيضًا حفظها كمسودة وإرسالها لاحقًا بالزر نفسه. تظهر المنصات غير المتعاقد معها بصفتها «بانتظار التعاقد»، وتبقى المنتجات محفوظة حتى اكتمال الربط.','to publish them in one batch to the contracted platforms. You can also save them as a draft and send them later with the same button. Platforms without a contract are shown as “Awaiting Contract”, and products remain saved until integration is complete.'],
+['إضافة منتجات متعددة باللصق (من Excel أو CSV)','Add Multiple Products by Pasting (Excel or CSV)'],['أو','or'],
+['يمثل كل سطر منتجًا واحدًا: الاسم، السعر، التصنيف، الوصف — أو التصنيف، الاسم، السعر. استخدم الفاصلة أو علامة الجدولة (Tab) فاصلًا.','Each line represents one product: name, price, category, description — or category, name, price. Use a comma or tab as the separator.'],
+['برجر لحم, 35, برجر, لحم بقري','Beef Burger, 35, Burgers, Beef'],['عصير برتقال, 18, مشروبات','Orange Juice, 18, Beverages'],
+['برجر لحم مزدوج','Double Beef Burger'],['برجر لحم','Beef Burger'],['لحم بقري','Beef'],['عصير برتقال','Orange Juice'],['مشروبات','Beverages'],['برجر','Burgers'],
+['لا يوجد تعاقد مفعّل بعد للربط عبر واجهة برمجة التطبيقات مع هذه المنصة','No active API contract is in place for this platform yet'],
+['التعاقد قائم، لكن مفاتيح الربط أو رابط واجهة برمجة التطبيقات غير مكتمل','A contract is in place, but the API credentials or API URL are incomplete'],
+['تم رفض مفاتيح الربط','The API credentials were rejected'],['تعذر الوصول إلى واجهة برمجة التطبيقات','The API could not be reached'],
+['استجابة غير صالحة من واجهة برمجة التطبيقات','Invalid response from the API'],
+['فرضت المنصة حدًا مؤقتًا لعدد الطلبات','The platform has temporarily rate-limited requests'],
+['توقفت المزامنة منذ نحو','Synchronization has been stopped for about'],
+['يوم؛ وقد لا تكون أرقام هذه المنصة محدثة. جرّب «المزامنة الآن» أو راجع إعدادات الربط.','days; figures for this platform may not be up to date. Try “Synchronize Now” or review the integration settings.'],
+['تمت المزامنة:','Synchronized:'],['تعذر إتمام المزامنة:','Synchronization could not be completed:'],
+['تعذر إتمام المزامنة. تحقق من الاتصال وحاول مجددًا.','Synchronization could not be completed. Check your connection and try again.'],
+['تم الاستلام','Received'],['جديد','New'],['قيد التنفيذ','In Progress'],['تم التوصيل','Delivered'],['قيد التحضير','Preparing'],
+['مقبول','Accepted'],['مرفوض','Rejected'],['مسترجع','Refunded'],['مفاتيح الربط غير صحيحة','Incorrect API credentials'],
+['أدخل البريد الإلكتروني الصحيح لحساب العميل.','Enter a valid email address for the client account.'],
+['إذا كان البريد مسجلًا لحساب عميل، فسيصلك رابط الاستعادة أو سيظهر طلبك لدى مالك الحساب.','If the email is registered to a client account, you will receive a reset link or your request will appear to the account owner.'],
+['يجب أن تتكون كلمة المرور الجديدة من 10 أحرف على الأقل.','The new password must be at least 10 characters long.'],
+['كلمة المرور وتأكيدها غير متطابقين.','The password and its confirmation do not match.'],
+['كلمتا المرور الجديدتان غير متطابقتين.','The new passwords do not match.'],
+['رابط الاستعادة غير صحيح أو انتهت صلاحيته. اطلب رابطًا جديدًا.','The reset link is invalid or has expired. Request a new link.'],
+['تم تعيين كلمة المرور الجديدة بنجاح. يرجى تسجيل الدخول باستخدامها.','Your new password has been set successfully. Please sign in with it.'],
+['اختر كلمة مرور مختلفة عن الحالية.','Choose a password that is different from your current password.'],
+['كلمة المرور الحالية غير صحيحة.','The current password is incorrect.'],
+['تعذّر تغيير كلمة المرور. حاول مرة أخرى.','Your password could not be changed. Please try again.'],
+['تعذّر تأكيد تغيير كلمة المرور. تحقّق من الاتصال وحاول تسجيل الدخول.','The password change could not be confirmed. Check your connection and try signing in.'],
+['علامة تجارية جديدة','New Brand'],['يمكنك إضافة أي عدد من العلامات التجارية إلى الحساب نفسه دون حد أقصى','You can add any number of brands to the same account, with no maximum limit'],
+['اسم العلامة التجارية الجديدة (مثال: مطعم بنجاب):','New brand name (for example: Punjab Restaurant):'],['مطعم بنجاب','Punjab Restaurant'],
+['توجد علامة تجارية بالاسم نفسه بالفعل. هل ترغب في إضافة علامة أخرى بالاسم ذاته؟','A brand with the same name already exists. Would you like to add another brand with the same name?'],
+['تعذرت إضافة العلامة التجارية:','The brand could not be added:'],['تمت إضافة العلامة التجارية:','Brand added:'],
+['حدّد علامة تجارية واحدة على الأقل أولًا.','Select at least one brand first.'],
+['تعذر تحميل بيانات المقارنة:','Comparison data could not be loaded:'],
+['علامة تجارية محددة','selected brands'],['ر.س مبيعات · الصافي','SAR in sales · Net'],['جزئي','partial'],
+['الأعلى مبيعات:','Highest sales:'],['الأقل مبيعات:','Lowest sales:'],['تنبيه: توجد','Note: there are'],
+['طلبات بيانات تجريبية اليوم بقيمة','sample-data orders today valued at'],
+['ر.س، وهي غير محسوبة في أي إجمالي في الصفحة. تشمل الأرقام أعلاه البيانات الفعلية فقط.','SAR, which are excluded from every total on this page. The figures above include actual data only.'],
+['توجد بيانات تجريبية سابقة مستبعدة من جميع الإجماليات. تشمل الأرقام المعروضة البيانات الفعلية فقط.','Previous sample data is excluded from all totals. The figures shown include actual data only.'],
+['لم يُحتسب الصافي: أدخل نسبة عمولة كل منصة في بطاقتها أدناه لعرض الصافي. لا تُستخدم أي نسبة افتراضية.','Net sales have not been calculated: enter each platform’s commission rate in its card below to display net sales. No default rate is used.'],
+['يظهر الصافي بعد تسجيل أول مبيعات فعلية وإدخال نسبة عمولة المنصة.','Net sales will appear after the first actual sales are recorded and the platform commission rate is entered.'],
+['الصافي جزئي: محسوب فقط لعدد','Partial net sales: calculated for only'],
+['منصات حققت مبيعات اليوم، لأن نسب عمولة المنصات المتبقية لم تُدخل بعد.','of the platforms with sales today, because the remaining platforms’ commission rates have not been entered yet.'],
+['الصافي محسوب بناءً على نسب العمولة المدخلة لكل منصة حققت مبيعات اليوم.','Net sales are calculated using the entered commission rates for every platform with sales today.'],
+['ر.س، غير محسوب في المبيعات.','SAR, excluded from sales.'],
+['لا توجد طلبات فعلية اليوم بعد.','No actual orders have been recorded today yet.'],
+['لم يكتمل التعاقد على الربط بعد؛ لذلك لن تصل الطلبات أو تحديثات قائمة الطعام من هذه المنصة.','The integration contract is not complete yet, so orders and menu updates from this platform will not be received.'],
+['المزامنة غير نشطة','Synchronization is inactive'],
+['توجد مبيعات دون إدخال نسبة العمولة؛ لذلك فإن الصافي غير مكتمل.','There are sales without an entered commission rate, so net sales are incomplete.'],
+['لديك','You have'],['منتج لم يصل بعد إلى جميع المنصات.','products that have not yet reached all platforms.'],
+['قائمة الطعام فارغة: أدخل منتجاتك مرة واحدة لنشرها على جميع المنصات.','The menu is empty: enter your products once to publish them to all platforms.'],
+['منتج يقترب مخزونه من النفاد أو نفد بالفعل.','products are running low on stock or have already run out.'],
+['راجع المخزون','Review Inventory'],['نسبة الإلغاء اليوم مرتفعة:','Today’s cancellation rate is high:'],
+['لا يوجد عرض نشط حاليًا.','There is no active offer at the moment.'],
+['لم يصل إلى نظام نقطة البيع:','Not received by the point of sale:'],
+['تم إرسال الطلب إلى نظام نقطة البيع بنجاح.','The order was sent to the point of sale successfully.'],
+['لم يصل الطلب إلى نظام نقطة البيع بعد:','The order has not reached the point of sale yet:'],
+['مرتبط وبانتظار المزامنة','Connected, awaiting synchronization'],
+['الأحد','Sunday'],['الاثنين','Monday'],['الثلاثاء','Tuesday'],['الأربعاء','Wednesday'],['الخميس','Thursday'],['الجمعة','Friday'],['السبت','Saturday'],
+['توجد','There are'],['طلبات بيانات تجريبية في الفترة غير محسوبة في أي رقم هنا.','sample-data orders in this period are excluded from every figure here.'],
+['في هذه الفترة','in this period'],['طلب)؛ راجع العمليات لمعرفة المنصة الأعلى من حيث نسبة الإلغاء.','orders); review Operations to see which platform has the highest cancellation rate.'],
+['من إجمالي','of a total of'],['ر.س صافي','SAR net'],['بعد خصم عمولة نسبتها','after deducting a commission of'],
+['بنسبة','at a rate of'],['طلبات','orders'],['ملغى','cancelled'],
+['لا توجد بيانات عملاء في هذه الفترة. تظهر البيانات فقط للمنصات التي توفر معرّف العميل عبر واجهة برمجة التطبيقات، وتُحفظ بمعرّفات مجهولة دون أسماء أو أرقام هواتف.','No customer data is available for this period. Data appears only for platforms that provide a customer identifier through the API, and it is stored with anonymized identifiers, without names or phone numbers.'],
+['مبني على','Based on'],['مبيعات آخر 7 أيام','Sales in the last 7 days'],['ر.س · ملغى','SAR · cancelled'],
+['تحميل','Download'],['تعذر إنشاء التقرير:','The report could not be generated:'],
+['تم إنشاء تقرير الأسبوع الماضي.','Last week’s report has been generated.'],
+['تعذر إنشاء التقرير. تحقق من الاتصال وحاول مجددًا.','The report could not be generated. Check your connection and try again.'],
+['مسار إرسال قائمة الطعام','Menu Push Path'],['مسار إرسال العروض','Offer Push Path'],['مسار إرسال إعدادات العمليات','Operations Push Path'],
+['سر إشعارات الويب','Webhook Secret'],['اختياري','Optional'],
+['تُحفظ المفاتيح مشفرة ولا تظهر بعد الحفظ. عند إدخال مفاتيح ربط مكتملة تبدأ المزامنة فورًا ثم تتكرر تلقائيًا كل 10 دقائق. أما الوضع التجريبي (Mock) فيعمل دون اتصال بالشبكة.','Credentials are stored in encrypted form and are never displayed after saving. When complete API credentials are entered, synchronization starts immediately and then repeats automatically every 10 minutes. Simulation mode (Mock) operates without network calls.'],
+['تعذر الحفظ:','The changes could not be saved:'],['عام','General'],['مسودة','Draft'],
+['جارٍ تفعيل الصنف في جميع المنصات...','Activating the item on all platforms…'],
+['جارٍ إيقاف الصنف في جميع المنصات...','Deactivating the item on all platforms…'],
+['تعذر التنفيذ:','The action could not be completed:'],['تم تفعيل الصنف.','The item has been activated.'],
+['تم إيقاف الصنف (86).','The item has been marked unavailable (86).'],
+['تُدار من قسم العروض وتُفعّل عبر واجهة برمجة التطبيقات بعد التعاقد','Managed from the Offers section and activated through the API after contracting'],
+['قارن صافي مبيعات كل منصة بتحويلها البنكي في قسم الفواتير','Compare each platform’s net sales with its bank transfer in the Invoices section'],
+['تظهر في التحليلات عند استلام أصناف الطلبات عبر واجهة برمجة التطبيقات','Shown in Analytics once order items are received through the API'],
+['تظهر تنبيهات توقف المزامنة أو ارتفاع نسبة الإلغاء أعلى لوحة المتابعة','Alerts for stopped synchronization or a high cancellation rate appear at the top of the dashboard'],
+['ربط الوضع الرسمي عبر','Live API integration via'],['يوجد','There is'],
+['ر.س مستبعد من أرقام هذه البطاقة.','SAR excluded from this card’s figures.'],
+['قائمة طعام','menu'],
+['تُدخل قائمة الطعام مرة واحدة من قسم «قائمة الطعام والمنتجات» أعلاه، ثم تُنشر على جميع المنصات المتعاقد معها.','The menu is entered once in the “Menu and Products” section above, then published to all contracted platforms.'],
+['هل ترغب في إلغاء ربط هذه المنصة وحذف مفاتيح الربط المحفوظة؟ ستُحتفظ بالطلبات السابقة.','Disconnect this platform and delete its saved API credentials? Historical orders will be retained.'],
+['تعذر إلغاء الربط:','The platform could not be disconnected:'],
+['تم إلغاء ربط المنصة وحذف مفاتيح الربط الخاصة بها.','The platform has been disconnected and its API credentials deleted.'],
+['نفد المخزون — المتبقي 0','Out of stock — 0 remaining'],['يقترب من النفاد — المتبقي','Running low — remaining'],
+['المتبقي','Remaining'],['لم يصل بعد إلى جميع المنصات','Not yet sent to all platforms'],['بدون تتبع','Not tracked'],
+['التنبيه عند بلوغ','Alert at'],['تعذر حفظ بيانات المخزون:','Inventory data could not be saved:'],
+['أدخل اسمًا وسعرًا صحيحين.','Enter a valid name and price.'],['تعذر تعديل المنتج:','The product could not be updated:'],
+['تم تعديل المنتج وإرسال التحديث إلى المنصات.','The product has been updated and the change sent to the platforms.'],
+['حذف','Delete'],['هل ترغب في حذف هذا المنتج من تحكّم؟','Delete this product from Tahakkum?'],
+['تعذر حذف المنتج:','The product could not be deleted:'],['تم حذف المنتج.','The product has been deleted.'],
+['أدخل اسم المنتج وسعره.','Enter the product name and price.'],['تعذرت إضافة المنتج:','The product could not be added:'],
+['تنبيه:','Note:'],['تمت إضافة المنتج.','The product has been added.'],
+['برجر / مشروبات','Burgers / Beverages'],['مثال: برجر لحم مزدوج','Example: Double Beef Burger'],['وصف قصير','Short description'],
+['أدخل منتجًا واحدًا على الأقل أولًا.','Enter at least one product first.'],
+['الصف','Row'],['جارٍ إرسال الكل إلى جميع المنصات...','Sending everything to all platforms…'],
+['جارٍ حفظ المسودة...','Saving draft…'],['تعذر الحفظ','The changes could not be saved'],
+['تنبيه تكرار:','Duplicate warning:'],['مسودة سابقة','Previous draft'],['تم إرسال','Sent'],['منتج','products'],
+['تم حفظ','Saved'],['منتج كمسودة. اختر «إرسال الكل إلى جميع المنصات» عند الانتهاء من الإدخال.','products as a draft. Select “Send All to All Platforms” when you finish entering them.'],
+['جارٍ إرسال المسودات إلى جميع المنصات...','Sending drafts to all platforms…'],['تعذر الإرسال:','Sending failed:'],
+['منتج إلى جميع المنصات —','products to all platforms —'],
+['لا توجد منتجات جديدة للإرسال. أدخل منتجات أولًا أو احفظ مسودة.','There are no new products to send. Enter products first or save a draft.'],
+['تم تحويل','Converted'],['سطر إلى صفوف منتجات','lines into product rows'],['وتم تخطي','and skipped'],
+['سطر غير صالح','invalid lines'],['راجع الصفوف ثم أرسلها جميعًا.','Review the rows, then send them all.'],
+['تعذر فهم أي سطر. أدخل كل منتج في سطر مستقل: الاسم، السعر، التصنيف.','No line could be understood. Enter each product on its own line: name, price, category.'],
+['منتجاتك في تحكّم (لجميع المنصات)','Your products in Tahakkum (all platforms)'],
+['لا توجد منتجات بعد. أدخل أول منتج من النموذج أعلاه ليظهر هنا ويُرسل إلى جميع المنصات.','No products have been added yet. Enter your first product using the form above; it will appear here and be sent to all platforms.'],
+['يجب أن تكون نسبة العمولة رقمًا بين 0 و100.','The commission rate must be a number between 0 and 100.'],
+['تعذر حفظ نسبة العمولة:','The commission rate could not be saved:'],['تم حذف نسبة العمولة.','The commission rate has been removed.'],
+['تم حفظ نسبة عمولة','Commission rate saved for'],['وتم احتساب الصافي.','and net sales have been calculated.'],
+['بانتظار التعاقد على الربط','Awaiting integration contract'],['تفعيل العرض','Activate Offer'],
+['تعذر تنفيذ إجراء العرض:','The offer action could not be completed:'],['حذف العرض','Delete Offer'],
+['هل ترغب في حذف هذا العرض؟','Delete this offer?'],['تعذر حذف العرض:','The offer could not be deleted:'],
+['تم حذف العرض.','The offer has been deleted.'],
+['أدخل اسم العرض ونسبة خصم بين 0 و100.','Enter an offer name and a discount between 0 and 100.'],
+['تعذرت إضافة العرض:','The offer could not be added:'],
+['تمت إضافة العرض وإرساله إلى المنصات.','The offer has been added and sent to the platforms.'],
+['تعذر حفظ إعدادات الربط:','API settings could not be saved:'],
+['لا تزال المفاتيح التي أدخلتها موجودة في الحقول.','The credentials you entered are still in the fields.'],
+['تم حفظ إعدادات','Settings saved for'],['وتمت مزامنة','and synchronized'],['المزامنة:','Synchronization:'],
+['نفد المخزون','Out of stock'],['يقترب من النفاد','Running low'],['التنبيه عند','Alert at'],
+['حدّث الكمية من قسم قائمة الطعام والمنتجات.','Update the quantity in the Menu and Products section.'],
+['طلب ملغى','Cancelled order'],['طلب جديد','New order'],['لا تنبيهات طلبات حاليًا.','There are no order alerts at the moment.'],
+['تعذر حفظ إعدادات تنبيهات الطلبات:','Order alert settings could not be saved:'],
+['اختر تاريخ «من» و«إلى» للفترة المخصصة.','Select “From” and “To” dates for the custom period.'],
+['يجب أن يكون تاريخ البداية قبل تاريخ النهاية.','The start date must be before the end date.'],
+['جارٍ تحميل بيانات الفترة...','Loading period data…'],
+['اختر منصة وأدخل نسبة عمولة جديدة بين 0 و100 لاحتساب الفرق بناءً على مبيعات الفترة المحددة أعلاه.','Select a platform and enter a new commission rate between 0 and 100 to calculate the difference based on sales for the period selected above.'],
+['مبيعات الفترة','Period sales'],['ر.س · نسبة العمولة الحالية','SAR · Current commission rate'],
+['غير مُدخلة','Not entered'],['عند','at'],['العمولة','Commission'],['ضريبة','VAT'],['ر.س والصافي','SAR; net sales'],
+['الفرق عن الحالي','Difference from current'],['ر.س) وقيد التنفيذ (','SAR) and in progress ('],
+['غير محسوبة في المبيعات المكتملة.','excluded from completed sales.'],
+['توجد علامة تجارية أخرى بالاسم نفسه. هل ترغب في المتابعة؟','Another brand already has the same name. Would you like to continue?'],
+['تعذر تغيير الاسم:','The name could not be changed:'],['تم تغيير اسم العلامة التجارية.','The brand name has been changed.'],
+['تعذر تسجيل الموافقة:','Your agreement could not be recorded:'],
+['طلب استعادة كلمة مرور — أنشئ «رابط استعادة كلمة المرور» وأرسله إلى العميل (صالح لمدة 30 دقيقة ويُستخدم مرة واحدة).','Password reset requested — create a “Password Reset Link” and send it to the client (valid for 30 minutes, single use).'],
+['علامة تجارية — دون حد أقصى)','brands — no maximum limit)'],
+['رابط استعادة كلمة المرور (يظهر مرة واحدة، وصالح لمدة 30 دقيقة ويُستخدم مرة واحدة — أرسله إلى العميل):','Password reset link (shown once, valid for 30 minutes, single use — send it to the client):'],
+['تعذر التنفيذ. تحقق من الاتصال وحاول مجددًا.','The action could not be completed. Check your connection and try again.'],
+['أدخل اسم المطعم.','Enter the restaurant name.'],
+['أدخل بريدًا إلكترونيًا صحيحًا لحساب العميل.','Enter a valid email address for the client account.'],
+['كلمة المرور قصيرة: يجب أن تتكون من 8 أحرف على الأقل، أو اتركها فارغة ليتم إنشاؤها تلقائيًا.','The password is too short: it must be at least 8 characters, or leave it blank to generate one automatically.'],
+['اختر مدة ترخيص صالحة.','Select a valid license duration.'],
+['انتهت جلسة تسجيل الدخول أو تعذر الاتصال. سجّل الدخول بحساب المالك وحاول مجددًا.','Your session has expired or the connection failed. Sign in with the owner account and try again.'],
+['هذا البريد مستخدم بالفعل. استخدم بريدًا إلكترونيًا آخر للعميل.','This email address is already in use. Use a different email address for the client.'],
+['يجب أن تتكون كلمة المرور الأولية من 8 أحرف على الأقل، أو اتركها فارغة ليتم إنشاؤها تلقائيًا.','The initial password must be at least 8 characters, or leave it blank to generate one automatically.'],
+['تعذر إنشاء حساب العميل. راجع البيانات وحاول مجددًا.','The client account could not be created. Please review the details and try again.'],
+['تم إنشاء حساب العميل','Client account created for'],['مع الترخيص.','with its license.'],
+['للمنصات','for the platforms'],['لجميع المنصات','to all platforms'],['بالمنصة','on the platform'],
+['ر.س،','SAR,'],['ر.س)','SAR)'],['يجب الموافقة على شروط الاستخدام قبل تسجيل الدخول.','You must agree to the Terms of Use before signing in.'],
+['حساب المالك مخصص لإدارة العملاء والتراخيص فقط.','The owner account is for client and license administration only.'],
+['إدارة العملاء والتراخيص متاحة للمالك فقط.','Client and license administration is available to the owner only.'],
+['أدخل اسم العلامة التجارية.','Enter the brand name.'],['أدخل اسم العرض.','Enter the offer name.'],
+['يجب أن تكون نسبة الخصم رقمًا بين 0 و100.','The discount rate must be a number between 0 and 100.'],
+['يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.','The password must be at least 8 characters long.'],
+['هذا البريد مستخدم بالفعل، وربما تم إنشاء حساب العميل مسبقًا. تحقق من قائمة العملاء أعلاه أو استخدم بريدًا إلكترونيًا آخر.','This email address is already in use; the client account may already have been created. Check the client list above or use a different email address.'],
+['تم تجاوز عدد محاولات تسجيل الدخول المسموح به. يرجى الانتظار قليلًا ثم المحاولة مجددًا.','Too many sign-in attempts. Please wait a short while and try again.'],
+['إذا كان البريد مسجلًا لحساب عميل في تحكّم، فسيصلك رابط استعادة كلمة المرور إذا كان إرسال البريد مفعّلًا، وسيظهر طلبك لدى مالك الحساب. الرابط صالح لمدة 30 دقيقة ويُستخدم مرة واحدة.','If the email is registered to a Tahakkum client account, you will receive a password reset link if email sending is enabled, and your request will appear to the account owner. The link is valid for 30 minutes and can be used once.'],
+['رابط الاستعادة غير صحيح أو منتهي الصلاحية. اطلب رابطًا جديدًا من خيار «نسيت كلمة المرور؟».','The reset link is invalid or has expired. Request a new link using “Forgot your password?”.'],
+['تعذر حفظ كلمة المرور الجديدة. اطلب رابط استعادة جديدًا وحاول مجددًا.','Your new password could not be saved. Request a new reset link and try again.'],
+['حدث خطأ داخلي. يرجى المحاولة مجددًا.','An internal error occurred. Please try again.'],
+['منتج مكرر داخل الدفعة نفسها','Duplicate product within the same batch'],
+['يوجد منتج بالاسم والتصنيف نفسيهما في قائمة الطعام بالفعل','A product with the same name and category already exists on the menu'],
+['يجب أن يكون رابط نظام نقطة البيع عنوان HTTPS عامًا، لا عنوانًا داخليًا.','The point-of-sale URL must be a public HTTPS address, not an internal address.'],
+['يجب أن يبدأ مسار نظام نقطة البيع بـ / وألا يحتوي على مسافات.','The point-of-sale path must start with / and must not contain spaces.'],
+['فعّل نظام نقطة البيع الرسمي بعد إدخال رابطه، أو اختر الوضع التجريبي (Mock) للاختبار.','Enter the point-of-sale URL before enabling live mode, or select simulation mode (Mock) for testing.'],
+['يجب أن يكون رابط واجهة برمجة التطبيقات عنوان HTTPS عامًا، لا عنوانًا داخليًا.','The API URL must be a public HTTPS address, not an internal address.'],
+['يجب أن تبدأ مسارات واجهة برمجة التطبيقات بـ / وألا تحتوي على مسافات.','API paths must start with / and must not contain spaces.'],
+['انتهى ترخيص حسابك في تحكّم. يرجى التواصل معنا لتجديد الاشتراك واستعادة إمكانية تسجيل الدخول.','Your Tahakkum license has expired. Please contact us to renew your subscription and restore sign-in access.'],
+['تم إيقاف ترخيص حسابك في تحكّم مؤقتًا. يرجى التواصل معنا لمعرفة السبب وإعادة التفعيل.','Your Tahakkum license has been temporarily suspended. Please contact us to find out why and have it reactivated.'],
+['حسابك غير مرخّص في تحكّم. يقتصر تسجيل الدخول على العملاء الذين أنشأ لهم المالك حسابًا وترخيصًا.','Your account is not licensed in Tahakkum. Sign-in is limited to clients for whom the owner has created an account and license.'],
+['يُعد العميل جديدًا عند أول طلب مكتمل له ضمن البيانات المستلمة في تحكّم.','A customer is counted as new at their first completed order in the data received by Tahakkum.'],
+['موحدة','Unified'],['عبر','through'],['الرسمية','official'],['مكان واحد','one place'],['دون الحاجة','without needing'],['بوابات متعددة','multiple portals'],
+['المقارنة','Comparison'],['بصيغة','as'],['اختر الفترة','Select a period'],['على حدة','separately'],['يفتح زر الطباعة','The print button opens'],
+['نافذة طباعة المتصفح','your browser’s print dialog'],['يمكنك الحفظ','you can save it'],['أدخل','Enter'],['جميع المنتجات','All Products'],
+['هنا صفًا تلو الآخر','here, one row at a time'],['ثم اختر','then select'],['إضافة منتجات متعددة باللصق','Add Multiple Products by Pasting'],
+['يمثل كل سطر منتجًا واحدًا','Each line represents one product'],['الاسم','name'],['السعر','price'],['التصنيف','category'],
+['استخدم الفاصلة','Use a comma'],['علامة الجدولة','tab'],['فاصلًا','as the separator'],
+['تُحفظ المفاتيح مشفرة','Credentials are stored in encrypted form'],['لا تظهر بعد الحفظ','are never displayed after saving'],
+['عند إدخال مفاتيح ربط مكتملة','When complete API credentials are entered'],['تبدأ المزامنة فورًا','synchronization starts immediately'],
+['تتكرر تلقائيًا','then repeats automatically'],['كل 10 دقائق','every 10 minutes'],['أما',''],['فيعمل دون اتصال بالشبكة','operates without network calls'],
+['الموحدة','Unified'],['إظهار كلمة المرور','Show password'],['إخفاء كلمة المرور','Hide password'],
+
+['لإدارة','for managing'],['واجهات برمجة التطبيقات','APIs'],['ثم','then'],['اطبع','print'],['فاتورة','invoice'],['كل','each'],
+
+['ومنها','where'],
+
+['8 أحرف على الأقل، أو اتركها فارغة للإنشاء التلقائي','At least 8 characters, or leave blank to generate automatically'],
+
+['طلب مكتمل','completed orders'],['طلب بيانات فعلية','actual-data orders'],['طلب بيانات تجريبية اليوم بقيمة','sample-data orders today valued at'],
+
+['استعادة كلمة مرور حساب تحكّم','Reset your Tahakkum account password'],
+['لقد طلبت استعادة كلمة مرور حسابك في تحكّم.','You requested a password reset for your Tahakkum account.'],
+['استخدم الرابط التالي لتعيين كلمة مرور جديدة (صالح لمدة 30 دقيقة ويُستخدم مرة واحدة):','Use the following link to set a new password (valid for 30 minutes, single use):'],
+['إذا لم تطلب استعادة كلمة المرور، يرجى تجاهل هذه الرسالة.','If you did not request a password reset, please ignore this message.'],
+['علامة تجارية','brand'],
+
 ];
 let lang = 'ar';
 try { const savedLang = localStorage.getItem('tahakkum_lang'); if (savedLang === 'ar' || savedLang === 'en') lang = savedLang; } catch {}
 const origText = new WeakMap();
 const renderedText = new WeakMap();
+const I18N_SORTED = [...I18N].sort((a, b) => b[0].length - a[0].length);
+const AR_LETTER = /[\u0600-\u06FF]/;
 function translateString(value) {
-    let v = value;
-    if (lang === 'en') {
-        for (const [ar, en] of I18N) if (v.includes(ar)) v = v.split(ar).join(en);
+    let v = String(value ?? '');
+    if (lang !== 'en' || !AR_LETTER.test(v)) return v;
+    for (const [ar, en] of I18N_SORTED) {
+        let from = 0;
+        for (;;) {
+            const i = v.indexOf(ar, from);
+            if (i < 0) break;
+            const before = i > 0 ? v[i - 1] : '';
+            const after = v[i + ar.length] || '';
+            // Never replace inside a longer Arabic word: that is what
+            // garbled the English. Attached one-letter prefixes still
+            // count as a boundary so prefixed forms translate.
+            const beforeOk = !AR_LETTER.test(before)
+                || ('\u0648\u0628\u0644\u0643\u0641'.includes(before) && (i < 2 || !AR_LETTER.test(v[i - 2])));
+            const afterOk = !AR_LETTER.test(after) || '\u060c\u061b\u061f'.includes(after);
+            if (beforeOk && afterOk) {
+                if (before === '\u0648' && (i < 2 || !AR_LETTER.test(v[i - 2]))) {
+                    const joined = 'and ' + en.charAt(0).toLowerCase() + en.slice(1);
+                    v = v.slice(0, i - 1) + joined + v.slice(i + ar.length);
+                    from = i - 1 + joined.length;
+                } else {
+                    v = v.slice(0, i) + en + v.slice(i + ar.length);
+                    from = i + en.length;
+                }
+            } else from = i + ar.length;
+        }
     }
-    return v;
+    return v.replace(/،/g, ',').replace(/؛/g, ';').replace(/؟/g, '?');
 }
 let translating = false;
 function translateNode(node) {
@@ -1945,6 +2185,7 @@ function translateNode(node) {
         if (node.nodeType === Node.TEXT_NODE) nodes.push(node);
         while (walker.nextNode()) nodes.push(walker.currentNode);
         for (const n of nodes) {
+            if (n.parentElement && n.parentElement.closest('[data-no-i18n]')) continue;
             if (!origText.has(n) || (renderedText.has(n) && n.nodeValue !== renderedText.get(n))) origText.set(n, n.nodeValue);
             const v = translateString(origText.get(n));
             renderedText.set(n, v);
@@ -1954,6 +2195,7 @@ function translateNode(node) {
         if (root.querySelectorAll) elements.push(...root.querySelectorAll('[placeholder],[title],[aria-label]'));
         if (root.matches && root.matches('[placeholder],[title],[aria-label]')) elements.push(root);
         for (const el of elements) {
+            if (el.closest('[data-no-i18n]')) continue;
             for (const attr of ['placeholder', 'title', 'aria-label']) {
                 if (!el.hasAttribute(attr)) continue;
                 const dataKey = 'i18n' + attr.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
@@ -1969,6 +2211,7 @@ function translateNode(node) {
 function applyLang() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl';
+    const pwdDlg = $('passwordDialog'); if (pwdDlg) pwdDlg.dir = document.documentElement.dir;
     document.title = lang === 'en' ? 'Tahakkum: Unified Merchant Platform' : 'تحكّم: منصة التاجر الموحدة';
     const label = lang === 'en' ? 'العربية' : 'English';
     if ($('langBtn')) $('langBtn').textContent = label;
