@@ -23,54 +23,9 @@ await seed(store, { quiet: true });
 // Clients & licensing migration (2026-12-14): every merchant login is a
 // tenant with one license. Existing merchants are grandfathered as active
 // with no expiry so nobody loses access.
-// Owner-admin-only migration (2026-12-14, owner's explicit request): the
-// owner page is client/license administration only and shows no brands.
-// Legacy brands that belonged to the owner (or had no tenant) are preserved
-// exactly as-is — orders, platform links and commission rates untouched —
-// under an internal archive client. The owner reaches that data later from
-// Clients & licenses by resetting the archive client's password and signing
-// in with it; the archive cannot be suspended, expired or deleted.
+// Owner is admin-only and owns no brands. Existing merchant logins are
+// grandfathered with a license below; no legacy archive is created.
 {
-    const owner = store.one('users', (u) => u.role === 'owner');
-    const legacyBrands = owner
-        ? store.find('brands', (b) => !b.tenant_id || b.tenant_id === owner.id)
-        : [];
-    let archive = store.one('users', (u) => u.internal_archive === true);
-    if (!archive && legacyBrands.length) {
-        const email = store.one('users', (u) => u.email === 'archive@tahakkum.internal')
-            ? `archive-${randomToken().slice(0, 8).toLowerCase()}@tahakkum.internal`
-            : 'archive@tahakkum.internal';
-        archive = store.insert('users', {
-            email, password_hash: hashPassword(randomToken() + randomToken()),
-            role: 'merchant', name: 'بيانات محفوظة', internal_archive: true,
-        });
-    }
-    if (archive) {
-        const moved = [];
-        for (const b of legacyBrands) {
-            store.update('brands', b.id, { tenant_id: archive.id });
-            moved.push(b.id);
-        }
-        const archiveBrandCount = store.find('brands', (b) => b.tenant_id === archive.id).length;
-        const lic = store.one('licenses', (l) => l.tenant_id === archive.id);
-        if (!lic) {
-            store.insert('licenses', {
-                tenant_id: archive.id, restaurant_name: 'بيانات محفوظة', contact_name: 'بيانات محفوظة',
-                status: 'active', starts_at: new Date().toISOString(), expires_at: null,
-                max_brands: Math.max(1, archiveBrandCount),
-                notes: 'حساب داخلي لحفظ براندات المالك السابقة وبياناتها',
-                terms_accepted_at: new Date().toISOString(),
-            });
-        } else {
-            store.update('licenses', lic.id, {
-                status: 'active', expires_at: null,
-                max_brands: Math.max(lic.max_brands || 1, archiveBrandCount, 1),
-            });
-        }
-        if (moved.length) {
-            store.insert('audit_log', { actor: 'system', action: 'owner_brands_archived', brand_ids: moved, archive_tenant_id: archive.id });
-        }
-    }
     for (const m of store.find('users', (u) => u.role === 'merchant')) {
         if (!store.one('licenses', (l) => l.tenant_id === m.id)) {
             store.insert('licenses', {

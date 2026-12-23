@@ -64,28 +64,11 @@ try {
     assert.equal(ownerCreateBrand.status, 403, 'owner cannot create brands');
     assert.equal(ownerCreateBrand.json.error, 'owner_admin_only');
 
-    // Legacy owner brands are preserved under the internal archive client.
+    // Fresh API-only system: no legacy archive client is created.
     const initialList = await req('GET', '/api/admin/merchants', { cookie: owner.cookie });
-    const archive = initialList.json.merchants.find((m) => m.internal_archive);
-    assert.ok(archive, 'internal archive client exists');
-    assert.equal(archive.brands.length, 0, 'archive brand names hidden from owner buyers list');
-    assert.ok(archive.brand_count >= 2, 'legacy brands preserved in archive');
-    assert.equal(archive.license.state, 'active');
-    assert.equal(archive.license.expires_at, null, 'archive license never expires');
-    const ownerArchiveDash = await req('GET', '/api/brands/legacy-brand-id/dashboard', { cookie: owner.cookie });
-    assert.equal(ownerArchiveDash.status, 403, 'owner cannot open brand dashboards directly');
-    const archiveSuspend = await req('PATCH', `/api/admin/merchants/${archive.id}/license`, { cookie: owner.cookie, body: { action: 'suspend' } });
-    assert.equal(archiveSuspend.status, 403, 'archive cannot be suspended');
-    const archiveDelete = await req('DELETE', `/api/admin/merchants/${archive.id}`, { cookie: owner.cookie });
-    assert.equal(archiveDelete.status, 403, 'archive cannot be deleted');
-    const archiveReset = await req('POST', `/api/admin/merchants/${archive.id}/reset-password`, { cookie: owner.cookie, body: {} });
-    assert.equal(archiveReset.status, 200, 'owner can reset archive password to access saved data');
-    const archiveLogin = await login(archive.email, archiveReset.json.generated_password);
-    assert.equal(archiveLogin.status, 200, 'archive login');
-    const archiveBrands = await req('GET', '/api/brands', { cookie: archiveLogin.cookie });
-    assert.equal(archiveBrands.json.brands.length, archive.brand_count, 'archive sees preserved brands');
-    const archiveDash = await req('GET', `/api/brands/${archiveBrands.json.brands[0].id}/dashboard`, { cookie: archiveLogin.cookie });
-    assert.equal(archiveDash.status, 200, 'archive dashboard preserved');
+    assert.equal(initialList.json.merchants.find((m) => m.internal_archive), undefined, 'no legacy archive');
+    const ownerDash = await req('GET', '/api/brands/legacy-brand-id/dashboard', { cookie: owner.cookie });
+    assert.equal(ownerDash.status, 403, 'owner cannot open brand dashboards directly');
 
     // Create two clients; second gets a generated password.
     const c1 = await req('POST', '/api/admin/merchants', { cookie: owner.cookie, body: {
