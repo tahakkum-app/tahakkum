@@ -56,7 +56,7 @@ h2 { font-size: 17px; color: var(--ink); margin: 20px 0 10px; }
 .ministats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: #fbfaf7; border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
 .ministats div { text-align: center; font-size: 11px; color: #8a8578; }
 .ministats b { display: block; font-size: 15px; color: var(--ink); }
-.menuform { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 10px; } .menuform .wide { grid-column: span 2; } .prodimg { width: 44px; height: 44px; object-fit: cover; border-radius: 10px; vertical-align: middle; margin-left: 8px; } @media (max-width: 760px) { .menuform { grid-template-columns: 1fr; } .menuform .wide { grid-column: span 1; } }
+.bulkrow { display:grid; grid-template-columns:1fr 1.4fr .7fr 1.2fr 1.4fr .9fr .7fr .8fr .7fr auto; gap:8px; margin-top:8px; align-items:end; } @media (max-width:900px){.bulkrow{grid-template-columns:1fr 1fr}} .menuform { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 10px; } .menuform .wide { grid-column: span 2; } .prodimg { width: 44px; height: 44px; object-fit: cover; border-radius: 10px; vertical-align: middle; margin-left: 8px; } @media (max-width: 760px) { .menuform { grid-template-columns: 1fr; } .menuform .wide { grid-column: span 1; } }
 .menuadd { display: grid; grid-template-columns: 2fr 1fr auto; gap: 8px; margin-top: 8px; align-items: end; }
 .subh { font-size: 13px; font-weight: 800; color: var(--ink2); margin: 12px 0 6px; }
 
@@ -281,19 +281,14 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
     </div>
     </section><section id="menuSection"><h2>المنيو والمنتجات — دخّل هنا ويسمع في كل التطبيقات</h2>
     <div class="card">
-      <div class="mut">ده مكان إدخال المنيو: اكتب التصنيف والمنتج مرة واحدة هنا في تحكم، واضغط حفظ، وهيتبعت لكل التطبيقات المتعاقدة عبر API. التطبيق اللي لسه ما اتعاقدش هيظهر «بانتظار التعاقد» والمنتج محفوظ عنده لحد ما يتربط.</div>
-      <div class="menuform">
-        <div><label>التصنيف</label><input id="prodCategory" list="prodCats" placeholder="مثال: برجر / مشروبات / حلويات"><datalist id="prodCats"></datalist></div>
-        <div><label>اسم المنتج *</label><input id="prodName" placeholder="مثال: برجر لحم دبل"></div>
-        <div><label>السعر (ر.س) *</label><input id="prodPrice" type="number" min="0" step="0.5" placeholder="35"></div>
-        <div><label>رابط صورة المنتج</label><input id="prodImage" placeholder="https://..."></div>
-        <div class="wide"><label>وصف المنتج</label><input id="prodDesc" placeholder="مكونات أو وصف قصير يظهر للعميل"></div>
-        <div><label>متاح للبيع؟</label><select id="prodAvail"><option value="1">متاح</option><option value="0">موقوف مؤقتًا</option></select></div>
-        <div><label>الكمية المتاحة (المخزون)</label><input id="prodStock" type="number" min="0" step="1" placeholder="مثال: 50 — فاضي = بدون تتبع"></div>
-        <div><label>نبّهني لما يفضل</label><input id="prodLowStock" type="number" min="0" step="1" value="5"></div>
-        <div><label>تنبيه قرب النفاد</label><select id="prodStockAlert"><option value="1">مفعّل</option><option value="0">موقوف</option></select></div>
+      <div class="mut">دخّل <b>كل المنتجات</b> هنا صف ورا صف، وبعدين اضغط <b>«إرسال الكل لكل التطبيقات»</b> مرة واحدة ويوصل على طول لكل التطبيقات المتعاقدة. أو احفظها مسودة وابعثها بعدين بنفس الزر. التطبيق اللي لسه ما اتعاقدش هيظهر «بانتظار التعاقد» والمنتجات محفوظة لحد ما يتربط.</div>
+      <div id="bulkRows"></div>
+      <datalist id="prodCats"></datalist>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="small ghost" id="bulkAddRow">+ ضيف منتج</button>
+        <button class="small ghost" id="bulkSaveDraft">حفظ مسودة</button>
+        <button class="small" id="bulkSendAll">إرسال الكل لكل التطبيقات</button>
       </div>
-      <div style="margin-top:12px"><button class="small" id="prodAdd">حفظ المنتج وإرساله لكل التطبيقات</button></div>
       <div class="mut" id="prodMsg" style="margin-top:8px"></div>
     </div>
     <div class="card" id="menuList"></div>
@@ -759,7 +754,7 @@ function menuRow(m) {
         : m.stock_quantity <= 0 ? ' <span class="demobadge">نفد المخزون — فاضل 0</span>'
         : m.stock_quantity <= threshold ? ` <span class="demobadge">قرب يخلص — فاضل ${escHtml(m.stock_quantity)}</span>`
         : ` <span class="mut">فاضل ${escHtml(m.stock_quantity)}</span>`;
-    div.innerHTML = `<span>${img}${escHtml(m.name_ar)} <span class="price">${escHtml(m.price)} ر.س</span>${m.available === false ? ' <span class="demobadge">موقوف</span>' : ''}${stockBadge}${desc}${st}</span>`;
+    div.innerHTML = `<span>${img}${escHtml(m.name_ar)} <span class="price">${escHtml(m.price)} ر.س</span>${m.draft ? ' <span class="demobadge">مسودة — لسه ما اترسلش</span>' : ''}${m.available === false ? ' <span class="demobadge">موقوف</span>' : ''}${stockBadge}${desc}${st}</span>`;
     const stockBox = document.createElement('span');
     stockBox.innerHTML = `<label class="mut">الكمية <input type="number" min="0" step="1" style="width:70px" value="${tracked ? escHtml(m.stock_quantity) : ''}" placeholder="بدون تتبع"></label>
       <label class="mut">نبّه عند <input type="number" min="0" step="1" style="width:55px" value="${escHtml(threshold)}"></label>
@@ -796,35 +791,108 @@ async function addProduct(platform) {
     selectBrand(currentBrand);
 }
 
-async function addSharedProduct() {
+function bulkRowEl(data) {
+    data = data || {};
+    const div = document.createElement('div');
+    div.className = 'bulkrow';
+    div.innerHTML = `
+      <div><label>التصنيف</label><input class="b-cat" list="prodCats" placeholder="برجر / مشروبات" value="${escHtml(data.category_ar || '')}"></div>
+      <div><label>اسم المنتج *</label><input class="b-name" placeholder="مثال: برجر لحم دبل" value="${escHtml(data.name_ar || '')}"></div>
+      <div><label>السعر (ر.س) *</label><input class="b-price" type="number" min="0" step="0.5" placeholder="35" value="${escHtml(data.price ?? '')}"></div>
+      <div><label>رابط الصورة</label><input class="b-img" placeholder="https://..." value="${escHtml(data.image_url || '')}"></div>
+      <div><label>الوصف</label><input class="b-desc" placeholder="وصف قصير" value="${escHtml(data.description_ar || '')}"></div>
+      <div><label>الكمية المتاحة (المخزون)</label><input class="b-stock" type="number" min="0" step="1" placeholder="فاضي = بدون تتبع" value="${escHtml(data.stock_quantity ?? '')}"></div>
+      <div><label>نبّهني لما يفضل</label><input class="b-low" type="number" min="0" step="1" value="${escHtml(data.low_stock_threshold ?? 5)}"></div>
+      <div><label>تنبيه قرب النفاد</label><select class="b-alert"><option value="1">مفعّل</option><option value="0" ${data.low_stock_alert_enabled === false ? 'selected' : ''}>موقوف</option></select></div>
+      <div><label>متاح؟</label><select class="b-avail"><option value="1">متاح</option><option value="0" ${data.available === false ? 'selected' : ''}>موقوف</option></select></div>
+      <button class="small ghost b-del" title="حذف الصف">✕</button>`;
+    div.querySelector('.b-del').onclick = () => { div.remove(); saveBulkLocal(); if (!$('bulkRows').children.length) addBulkRow(); };
+    div.addEventListener('input', saveBulkLocal);
+    return div;
+}
+function addBulkRow(data) { $('bulkRows').appendChild(bulkRowEl(data)); }
+function collectBulkRows() {
+    const rows = [];
+    for (const div of $('bulkRows').children) {
+        const name = div.querySelector('.b-name').value.trim();
+        const price = div.querySelector('.b-price').value;
+        if (!name && price === '') continue;
+        rows.push({ name_ar: name, price: price === '' ? '' : Number(price),
+            category_ar: div.querySelector('.b-cat').value.trim(),
+            image_url: div.querySelector('.b-img').value.trim(),
+            description_ar: div.querySelector('.b-desc').value.trim(),
+            stock_quantity: div.querySelector('.b-stock').value === '' ? null : Number(div.querySelector('.b-stock').value),
+            low_stock_threshold: div.querySelector('.b-low').value === '' ? 5 : Number(div.querySelector('.b-low').value),
+            low_stock_alert_enabled: div.querySelector('.b-alert').value === '1',
+            available: div.querySelector('.b-avail').value === '1' });
+    }
+    return rows;
+}
+function saveBulkLocal() {
+    try { localStorage.setItem('tahakkum-bulk-menu-' + currentBrand, JSON.stringify(collectBulkRows())); } catch (e) {}
+}
+function restoreBulkLocal() {
+    const box = $('bulkRows'); if (!box) return;
+    box.innerHTML = '';
+    let rows = [];
+    try { rows = JSON.parse(localStorage.getItem('tahakkum-bulk-menu-' + currentBrand) || '[]'); } catch (e) {}
+    if (rows.length) rows.forEach(addBulkRow); else { addBulkRow(); addBulkRow(); addBulkRow(); }
+}
+function clearBulkRows() {
+    try { localStorage.removeItem('tahakkum-bulk-menu-' + currentBrand); } catch (e) {}
+    $('bulkRows').innerHTML = ''; addBulkRow(); addBulkRow(); addBulkRow();
+}
+function propagationText(propagation) {
+    return Object.entries(propagation || {}).map(([p, v]) => `${PLATFORM_AR[p] || p}: ${v.ok ? 'وصل ✓' : 'بانتظار التعاقد'}`).join(' · ');
+}
+async function bulkSubmit(send) {
     const msg = $('prodMsg');
-    const name = $('prodName').value.trim();
-    const price = $('prodPrice').value;
-    if (!name || price === '') { msg.textContent = 'اكتب اسم المنتج والسعر الأول.'; return; }
-    const r = await api(`/api/brands/${currentBrand}/menu`, { method: 'POST', body: JSON.stringify({
-        name_ar: name, price: Number(price),
-        category_ar: $('prodCategory').value.trim(),
-        description_ar: $('prodDesc').value.trim(),
-        image_url: $('prodImage').value.trim(),
-        available: $('prodAvail').value === '1',
-        stock_quantity: $('prodStock').value === '' ? null : Number($('prodStock').value),
-        low_stock_threshold: $('prodLowStock').value === '' ? 5 : Number($('prodLowStock').value),
-        low_stock_alert_enabled: $('prodStockAlert').value === '1',
-    }) });
-    if (r.error) { msg.textContent = 'ما اتحفظش: ' + (ERR_AR[r.error] || r.error); return; }
-    const sent = Object.entries(r.propagation || {}).map(([p, v]) => `${PLATFORM_AR[p] || p}: ${v.ok ? 'وصل ✓' : 'بانتظار التعاقد'}`).join(' · ');
-    msg.textContent = 'اتحفظ المنتج في تحكم واترسل لكل التطبيقات — ' + sent;
-    $('prodName').value = ''; $('prodPrice').value = ''; $('prodDesc').value = ''; $('prodImage').value = ''; $('prodStock').value = '';
+    const rows = collectBulkRows();
+    if (!rows.length) {
+        if (send) return pushAllDrafts();
+        msg.textContent = 'دخّل منتج واحد على الأقل الأول.'; return;
+    }
+    const bad = rows.findIndex((r) => !r.name_ar || r.price === '' || !(r.price >= 0));
+    if (bad >= 0) { msg.textContent = `الصف ${bad + 1}: اكتب اسم المنتج والسعر.`; return; }
+    msg.textContent = send ? 'جاري إرسال الكل لكل التطبيقات...' : 'جاري حفظ المسودة...';
+    const r = await api(`/api/brands/${currentBrand}/menu/bulk`, { method: 'POST', body: JSON.stringify({ items: rows, send }) });
+    if (r.error) { msg.textContent = 'ما اتحفظش' + (r.index !== undefined ? ` (الصف ${r.index + 1})` : '') + ': ' + (ERR_AR[r.error] || r.error); return; }
+    clearBulkRows();
+    if (send) {
+        // Also flush any earlier saved drafts in the same press.
+        const d = await api(`/api/brands/${currentBrand}/menu/push-all`, { method: 'POST', body: '{}' });
+        const extra = d.items && d.items.length ? ` + ${d.items.length} مسودة سابقة` : '';
+        msg.textContent = `اترسل ${r.items.length} منتج${extra} لكل التطبيقات — ` + propagationText(r.propagation);
+    } else {
+        msg.textContent = `اتحفظت ${r.items.length} منتج مسودة. اضغط «إرسال الكل لكل التطبيقات» لما تخلص إدخال.`;
+    }
     selectBrand(currentBrand);
 }
-document.addEventListener('click', (e) => { if (e.target.id === 'prodAdd') addSharedProduct(); });
+async function pushAllDrafts() {
+    const msg = $('prodMsg');
+    msg.textContent = 'جاري إرسال المسودات لكل التطبيقات...';
+    const r = await api(`/api/brands/${currentBrand}/menu/push-all`, { method: 'POST', body: '{}' });
+    if (r.error) { msg.textContent = 'ما اترسلش: ' + (ERR_AR[r.error] || r.error); return; }
+    msg.textContent = r.items.length
+        ? `اترسل ${r.items.length} منتج لكل التطبيقات — ` + propagationText(r.propagation)
+        : 'مفيش منتجات جديدة للإرسال. دخّل منتجات الأول أو احفظ مسودة.';
+    selectBrand(currentBrand);
+}
+document.addEventListener('click', (e) => {
+    if (e.target.id === 'bulkAddRow') addBulkRow();
+    if (e.target.id === 'bulkSaveDraft') bulkSubmit(false);
+    if (e.target.id === 'bulkSendAll') bulkSubmit(true);
+    if (e.target.id === 'pushAllDrafts') pushAllDrafts();
+});
 
 function renderSharedMenu(menu) {
     const shared = menu.filter((m) => !m.platform);
     const cats = [...new Set(shared.map((m) => m.category_ar || 'عام'))];
     const dl = $('prodCats'); if (dl) dl.innerHTML = cats.map((c) => `<option value="${escHtml(c)}">`).join('');
     const box = $('menuList');
-    box.innerHTML = shared.length ? '<div class="subh">منتجاتك في تحكم (لكل التطبيقات)</div>' : '<div class="mut">لسه مفيش منتجات. دخّل أول منتج من النموذج اللي فوق وهيظهر هنا ويتبعت لكل التطبيقات.</div>';
+    if ($('bulkRows') && !$('bulkRows').children.length) restoreBulkLocal();
+    const drafts = shared.filter((m) => m.draft).length;
+    box.innerHTML = (drafts ? `<div class="warnnote">عندك ${drafts} منتج مسودة لسه ما اترسلش. <button class="small" id="pushAllDrafts">إرسال الكل لكل التطبيقات</button></div>` : '') + (shared.length ? '<div class="subh">منتجاتك في تحكم (لكل التطبيقات)</div>' : '<div class="mut">لسه مفيش منتجات. دخّل أول منتج من النموذج اللي فوق وهيظهر هنا ويتبعت لكل التطبيقات.</div>');
     for (const c of cats) {
         const head = document.createElement('div'); head.className = 'subh'; head.textContent = c; box.appendChild(head);
         for (const m of shared.filter((x) => (x.category_ar || 'عام') === c)) box.appendChild(menuRow(m));
