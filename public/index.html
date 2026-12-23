@@ -489,7 +489,7 @@ async function selectBrand(id) {
 
 const SRC_AR = { real:'حقيقي', real_no_orders:'حقيقي (لا طلبات في الفترة)', demo:'تجريبي', not_connected:'غير مربوط', connected_not_working:'مربوط وبانتظار المزامنة' };
 const SRC_CLS = { real:'active', real_no_orders:'active', demo:'pending', not_connected:'broken', connected_not_working:'broken' };
-const AN_TABS = [['dashboard','لوحة المعلومات'],['insights','الأكثر مبيعًا والمكسب'],['sales','المبيعات'],['operations','العمليات'],['orders','الطلبات'],['customers','العملاء'],['rewards','المكافآت']];
+const AN_TABS = [['dashboard','لوحة المعلومات'],['insights','الأكثر مبيعًا والمكسب'],['sales','المبيعات'],['operations','العمليات'],['orders','الطلبات'],['customers','العملاء']];
 const WD_AR = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 let anTab = 'dashboard', anDays = 7, anFilter = { platform: '', status: '', q: '' }, anData = null;
 const fmt = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -568,13 +568,8 @@ function renderAnalytics() {
         else h = `<div class="band" style="grid-template-columns:repeat(4,1fr)"><div><b>${c.unique}</b>عملاء مختلفين</div><div><b>${c.new}</b>جدد</div><div><b>${c.returning}</b>عائدون</div><div><b>${c.repeat_in_period}</b>طلبوا أكثر من مرة</div></div>` +
             `<div class="mut">مبني على ${c.covered_orders} من ${c.real_orders} طلب حقيقي. ${c.history_note}</div><div class="mut">لا نخزن أسماء ولا أرقام: فقط معرّف مجهول مشفّر لكل عميل.</div>` +
             `<div class="tblwrap"><table><thead><tr><th>التطبيق</th><th>عملاء مختلفين</th></tr></thead><tbody>${Object.entries(PLATFORM_AR).map(([p, ar]) => `<tr><td>${ar}</td><td>${c.by_platform[p] || 0}</td></tr>`).join('')}</tbody></table></div>`;
-    } else {
-        h = '<div class="subh">إيه هي المكافآت؟</div>' +
-            '<div class="demonote">المكافآت دي نقاط ولاء بيجمعها العميل داخل تطبيق التوصيل نفسه لما يطلب من مطعمك، ويقدر يستبدلها بعد كده بخصم أو هدية حسب قواعد التطبيق. هي مش فلوس من تحكم، وتحكم ما بيمنحش النقاط ولا بيحسبها.</div>' +
-            '<div class="mut">إزاي بتتحسب؟ الحساب عند التطبيق نفسه: كل تطبيق بيحدد العميل ياخد كام نقطة على الطلب أو على كل ريال، وقيمة النقطة عند الاستبدال، وده بيختلف من تطبيق للتاني. عشان كده مفيش معادلة ثابتة في تحكم نقدر نعرض بيها رقم.</div>' +
-            '<div class="mut">طريقتها هنا: التبويب ده مكان عرض بس. لما نتعاقد مع التطبيق وAPI بتاعه يرجّع بيانات المكافآت، هتظهر هنا زي ما التطبيق بعتها بالظبط عشان تتابعها من مكان واحد. وحاليًا مفيش مصدر بيانات للمكافآت، فالتبويب فاضي ومفيش أرقام مخترعة، وده مش معناه إن عملاءك خسروا نقاط؛ نقاطهم عند التطبيق زي ما هي.</div>';
     }
-    el.innerHTML = (['rewards'].includes(anTab) ? '' : note + cancelWarn) + h;
+    el.innerHTML = note + cancelWarn + h;
     const pf = $('anPf'), st = $('anSt'), qq = $('anQ');
     if (qq) qq.onchange = () => { anFilter.q = qq.value.trim(); loadAnalytics(); };
     if (pf) pf.onchange = () => { anFilter.platform = pf.value; loadAnalytics(); };
@@ -1233,7 +1228,7 @@ const I18N = [
 ['الصافي جزئي: محسوب فقط للتطبيقات التي أُدخلت نسبتها.','Partial net: calculated only for apps with an entered rate.'],
 ['هنقرستيشن','HungerStation'],['جاهز','Jahez'],['تويو','ToYou'],['كيتا','Keeta'],['نينجا','Ninja'],['ذا شيفز','The Chefz'],
 ['مطعم الفرن الإيطالي','Italian Oven Restaurant'],['برجر فاكتوري','Burger Factory'],['شاورما زمان','Shawarma Zaman'],
-['لوحة المعلومات','Dashboard'],['المبيعات','Sales'],['العمليات','Operations'],['الطلبات','Orders'],['العملاء','Customers'],['المكافآت','Rewards'],
+['لوحة المعلومات','Dashboard'],['المبيعات','Sales'],['العمليات','Operations'],['الطلبات','Orders'],['العملاء','Customers'],
 ['يوم','days'],['المصدر','Source'],['المبيعات قبل النسبة','Sales before commission'],['النسبة %','Commission %'],['بعد النسبة','After commission'],['متوسط الطلب','Average order'],
 ['الإجمالي','Total'],['أدخل النسبة ليظهر الصافي','Enter the rate to show net'],['جزئي: تطبيقات لها نسبة فقط','partial: apps with a rate only'],
 ['المبيعات اليومية (كل التطبيقات)','Daily sales (all apps)'],['مكتمل','Completed'],['نسبة الإلغاء','Cancellation rate'],['قيمة الملغي','Cancelled value'],
