@@ -433,7 +433,7 @@ function brandAnalytics(brandId, days, platformFilter, statusFilter, search) {
         orders: list.slice(0, 50).map((o) => ({ id: o.platform_order_id, platform: o.platform, status: o.status, gross: o.gross, at: o.placed_at, demo: o.demo === true })),
         sections: {
             dashboard: 'ready', sales: 'ready', operations: 'ready', orders: 'ready',
-            customers: inWin.length ? 'ready' : 'unavailable', rewards: 'unavailable',
+            customers: inWin.length ? 'ready' : 'unavailable',
         },
     };
 }
