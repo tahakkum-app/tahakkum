@@ -549,10 +549,13 @@ const server = http.createServer(async (req, res) => {
             if (!u || passwordChanges.has(u.id) || !verifyPassword(password || '', u.password_hash)) return send(res, 401, { error: 'invalid_credentials' });
             const block = licenseBlock(u);
             if (block) return send(res, 403, licenseBlockedBody(block, licenseFor(u)));
-            // Terms gate (clients only; the owner is exempt): a client must
-            // agree on the login page before any session is created.
+            // Dynamic terms gate on the one login link: credentials are
+            // verified first. The owner opens directly and never sees the
+            // terms. A verified client who has not agreed gets
+            // terms_required with NO session; the page then reveals the red
+            // terms, and only an agreeing retry creates the session.
             if (u.role === 'merchant' && terms_accepted !== true) {
-                return send(res, 403, { error: 'terms_not_accepted',
+                return send(res, 403, { error: 'terms_required', terms_required: true,
                     message_ar: 'لازم توافق على شروط الاستخدام قبل الدخول.',
                     message_en: 'You must agree to the terms of use before signing in.' });
             }
@@ -733,10 +736,11 @@ const server = http.createServer(async (req, res) => {
             return send(res, 200, { ok: true, order: order.platform_order_id, pos_status: status });
         }
         if (!url.pathname.startsWith('/api/')) {
-            // Separate owner login page at /owner: same app, but the client
-            // terms box is stripped out server-side so the owner never sees
-            // it. The client login at / keeps the red mandatory terms, and
-            // /api/login still rejects a client who did not agree.
+            // One login link at / for owner and client alike: the terms box
+            // ships hidden and is revealed only when /api/login answers
+            // terms_required for a verified client. The legacy /owner page
+            // strips the box server-side; /api/login still requires a
+            // client's agreement either way.
             const ownerPage = url.pathname === '/owner' || url.pathname === '/owner/';
             const file = path.join(PUBLIC_DIR, (url.pathname === '/' || ownerPage) ? 'index.html' : url.pathname);
             if (file.startsWith(PUBLIC_DIR) && fs.existsSync(file) && fs.statSync(file).isFile()) {

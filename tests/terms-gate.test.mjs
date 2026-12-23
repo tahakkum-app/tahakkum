@@ -1,5 +1,6 @@
-// Terms gate (clients only; owner exempt) + anti-sharing: client must agree before any
-// session; one active session per client (new login kills the old one).
+// Dynamic terms gate on ONE login link + anti-sharing: terms start hidden;
+// owner opens directly; a verified client gets terms_required (no session),
+// agrees, then opens. One active session per client (new login kills old).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -32,15 +33,19 @@ try {
         await new Promise((r) => setTimeout(r, 200));
         if (i === 49) throw new Error('server did not start: ' + log.slice(-500));
     }
-    // Client login page carries the exact red mandatory terms + checkbox.
+    // One login page: exact red terms + checkbox ship HIDDEN, revealed only
+    // after a client's credentials verify (terms_required).
     const page = await (await fetch(base + '/')).text();
+    assert.ok(page.includes('id="loginTerms" class="hidden"'), 'terms hidden initially on the one login link');
+    assert.ok(page.includes("e.error === 'terms_required'"), 'UI reveals terms on terms_required');
+    assert.ok(page.includes('showTerms()'), 'showTerms reveals the box');
     assert.ok(page.includes('شروط الاستخدام'), 'terms title on client login page');
     assert.ok(page.includes('هذا الترخيص خاص بالمطعم/العميل المسمى في الحساب فقط. ممنوع إعادة بيع الحساب أو مشاركته أو نقله لطرف آخر، وممنوع استخدام تحكم لمطعم غير المرخص له. يحق لإدارة تحكم إيقاف الترخيص عند المخالفة أو انتهاء مدة الاشتراك.'), 'exact terms text');
     assert.ok(page.includes('id="loginTerms"'), 'terms box on client login');
     assert.ok(page.includes('id="termsAgree"'), 'agreement checkbox');
     assert.ok(page.includes('تمت الموافقة على الشروط.'), 'agreement label');
     assert.ok(page.includes('#b71c1c'), 'terms in red');
-    assert.ok(page.includes('syncLoginBtn'), 'client login button locked until agreement');
+    assert.ok(page.includes('syncLoginBtn'), 'confirm locked until agreement once terms shown');
 
     // Separate owner login page: no terms box at all.
     const ownerPageRes = await fetch(base + '/owner');
@@ -61,10 +66,15 @@ try {
         restaurant_name: 'Test', contact_name: 'Manager', email: 'client@test.local', password: 'client-pass-123', license_days: 365, max_brands: 1 } });
     assert.equal(created.status, 200, 'create client: ' + JSON.stringify(created.json));
 
-    // Without agreement: no session, nothing opens.
+    // Wrong client password: plain invalid credentials, terms not revealed.
+    const wrongPass = await req('POST', '/api/login', { body: { email: 'client@test.local', password: 'wrong-pass-123' } });
+    assert.equal(wrongPass.status, 401, 'wrong password rejected before terms');
+    assert.equal(wrongPass.json.error, 'invalid_credentials');
+    // Verified client without agreement: terms_required, no session.
     const noAgree = await req('POST', '/api/login', { body: { email: 'client@test.local', password: 'client-pass-123' } });
     assert.equal(noAgree.status, 403, 'login without agreement blocked');
-    assert.equal(noAgree.json.error, 'terms_not_accepted');
+    assert.equal(noAgree.json.error, 'terms_required');
+    assert.equal(noAgree.json.terms_required, true);
     assert.ok(!noAgree.cookie.includes('th_session='), 'no session cookie without agreement');
     const falseAgree = await req('POST', '/api/login', { body: { email: 'client@test.local', password: 'client-pass-123', terms_accepted: false } });
     assert.equal(falseAgree.status, 403, 'explicit false blocked');
