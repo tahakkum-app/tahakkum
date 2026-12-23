@@ -243,7 +243,11 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
       <div id="anBody"><div class="mut">...جاري التحميل</div></div>
     </div>
     </section><section id="opsSection"><h2>مركز التشغيل الشامل</h2>
-<div class="card"><div class="mut">أفضل ما في بوابات الشركاء، مجمّعًا لكل التطبيقات: حالة الطلبات، متوسط السلة، الإلغاءات، التقييمات، توفر المنيو، ساعات العمل، الحملات، ومطابقة التحويلات. ما لا يصل بالـAPI يظهر «بانتظار التعاقد» ولا نخترع أرقامًا.</div><div id="opsBody" style="margin-top:14px"></div></div>
+<div class="card"><div class="mut">أفضل ما في بوابات الشركاء، مجمّعًا لكل التطبيقات: حالة الطلبات، متوسط السلة، الإلغاءات، التقييمات، توفر المنيو، ساعات العمل، الحملات، ومطابقة التحويلات. ما لا يصل بالـAPI يظهر «بانتظار التعاقد» ولا نخترع أرقامًا.</div><div class="api-form"><div><label>قبول الطلبات تلقائيًا</label><select id="opsAuto"><option value="0">يدوي</option><option value="1">تلقائي</option></select></div>
+<div><label>حالة الفرع</label><select id="opsOpen"><option value="1">مفتوح</option><option value="0">مغلق مؤقتًا</option></select></div>
+<div><label>مزامنة المنيو المركزية</label><select id="opsMenu"><option value="1">مفعّلة</option><option value="0">موقوفة</option></select></div>
+<div><label>إيقاف صنف نافد 86</label><div class="mut">من توفر المنتج في بطاقة كل تطبيق</div></div>
+<div class="wide"><button class="small" id="opsSave">حفظ إعدادات التشغيل</button> <span class="mut" id="opsMsg"></span></div></div><div id="opsBody" style="margin-top:14px"></div></div>
 </section><section id="posSection"><h2>ربط الكاشير POS</h2>
 <div class="card"><div class="mut">تحكم يستقبل طلبات التطبيقات ويدفعها للكاشير، وحالة الطلب ترجع من الكاشير لتحكم. التفعيل الرسمي بعد تعاقد/وثائق شركة الكاشير، أو جرّب Mock الآن.</div>
 <div class="api-form">
@@ -473,7 +477,7 @@ async function selectBrand(id) {
         + (d.today_all ? ` · ملغي اليوم: ${d.today_cancelled} من ${d.today_all} (${d.today_cancel_rate ?? 0}%) بقيمة ${(d.today_cancelled_gross || 0).toLocaleString('en-US')} ر.س، غير محسوب في المبيعات.` : ' · لا طلبات حقيقية اليوم بعد.');
     const accounts = (await api(`/api/brands/${id}/platform-accounts`)).accounts;
     renderAlerts(accounts);
-    renderOps(d, accounts); loadPos(); renderAppSections(d, accounts);
+    renderOps(d, accounts); loadPos(); loadOps(); renderAppSections(d, accounts);
     loadInvoices();
     loadAnalytics();
     renderInvoice(d);
@@ -644,6 +648,8 @@ function apiForm(p, acc) {
       <div class="wide"><button class="small" data-p="${p}">حفظ إعدادات API</button></div>
     </div><div class="mut">المفاتيح تُحفظ مشفرة ولا تظهر بعد الحفظ. المزامنة لا تعمل إلا بعد «استلمنا المفاتيح» أو «يعمل رسميًا»، ما عدا وضع Mock التجريبي.</div>`;
 }
+async function loadOps(){try{const r=await api(`/api/brands/${currentBrand}/ops-config`);$('opsAuto').value=r.ops.auto_accept?'1':'0';$('opsOpen').value=r.ops.branch_open===false?'0':'1';$('opsMenu').value=r.ops.menu_sync===false?'0':'1';}catch(e){}}
+document.addEventListener('click',async(e)=>{if(e.target.id!=='opsSave')return;await api(`/api/brands/${currentBrand}/ops-config`,{method:'POST',body:JSON.stringify({auto_accept:$('opsAuto').value==='1',branch_open:$('opsOpen').value==='1',menu_sync:$('opsMenu').value==='1'})});$('opsMsg').textContent='تم الحفظ — يُرسل للتطبيقات عبر API بعد التعاقد';});
 async function loadPos(){ try{ const r=await api(`/api/brands/${currentBrand}/pos-config`); $('posEnabled').value=r.pos.enabled?'1':'0'; $('posMode').value=r.pos.mode; $('posBase').value=r.pos.base_url||''; $('posOrdersPath').value=r.pos.orders_path||'/orders'; $('posStatusPath').value=r.pos.status_path||'/orders/{id}/status'; $('posMsg').textContent=r.has_key?'المفتاح محفوظ مشفرًا':''; }catch(e){} }
 document.addEventListener('click', async (e)=>{ if(e.target.id!=='posSave')return; await api(`/api/brands/${currentBrand}/pos-config`,{method:'POST',body:JSON.stringify({enabled:$('posEnabled').value==='1',mode:$('posMode').value,base_url:$('posBase').value.trim(),api_key:$('posKey').value,orders_path:$('posOrdersPath').value.trim(),status_path:$('posStatusPath').value.trim()})}); $('posKey').value=''; $('posMsg').textContent='تم الحفظ'; });
 function renderOps(d, accounts) {

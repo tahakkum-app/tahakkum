@@ -1006,6 +1006,19 @@ const server = http.createServer(async (req, res) => {
         }
 
 
+
+        const opsMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/ops-config$/);
+        if (opsMatch && !canAccess(opsMatch[1])) return send(res, 403, { error: 'forbidden' });
+        if (opsMatch && req.method === 'GET') {
+            const brand = store.one('brands', (b) => b.id === opsMatch[1]);
+            return send(res, 200, { ops: brand?.ops_config || { auto_accept:false, branch_open:true, menu_sync:true } });
+        }
+        if (opsMatch && req.method === 'POST') {
+            const body = await readBody(req);
+            store.update('brands', opsMatch[1], { ops_config: { auto_accept:!!body.auto_accept, branch_open:body.branch_open!==false, menu_sync:body.menu_sync!==false, updated_at:new Date().toISOString() } });
+            await store.flush();
+            return send(res, 200, { ops: store.one('brands',(b)=>b.id===opsMatch[1]).ops_config, note:'saved; sent to apps only via contracted API routes' });
+        }
         const posMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/pos-config$/);
         if (posMatch && !canAccess(posMatch[1])) return send(res, 403, { error: 'forbidden' });
         if (posMatch && req.method === 'GET') {
