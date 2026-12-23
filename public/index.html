@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>تحكم: بوابة التاجر الموحدة</title>
+<title>تحكم | كل تطبيقات التوصيل في واجهة واحدة</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root { --ink:#06302b; --ink2:#0a423b; --teal:#0f766e; --gold:#f2b33d; --page:#f7f5ef; --line:#e7e2d6; }
@@ -137,13 +137,36 @@ html[dir="ltr"] .passwrap input { padding-left: 14px; padding-right: 64px; }
 .lic-active{background:#e3f3e9;color:#1e7b45}.lic-suspended,.lic-expired{background:#fbe3e1;color:#b3261e}
 textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;font-size:15px;font-family:inherit;background:#fbfaf7}
 select{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;font-size:15px;font-family:inherit;background:#fbfaf7}
+
+/* ---- 2026 API dashboard redesign ---- */
+:root{--ink:#071a2c;--ink2:#0b3552;--teal:#00a99d;--gold:#ffb020;--page:#eef3f7;--line:#dbe6ee;--muted:#64748b}
+body{background:radial-gradient(900px 420px at 85% -80px,#b9f1e8 0,transparent 55%),radial-gradient(800px 400px at 0 0,#ffe2a8 0,transparent 50%),var(--page)}
+.wrap{max-width:1180px}
+.hero,.mast{background:linear-gradient(135deg,#071a2c,#0b3552 58%,#008f84);border-radius:28px;box-shadow:0 24px 50px -28px #071a2c99}
+.hero{padding:44px 24px}.hero h1{font-size:38px}.hero p{font-size:17px}
+.card{border:0;border-radius:24px;box-shadow:0 14px 36px -24px #071a2c55;padding:24px}
+.topnav{border:0;border-radius:18px;box-shadow:0 14px 34px -24px #071a2c66;padding:8px}
+.topnav a{border-radius:12px}.topnav a:hover{background:#e6f7f4;color:#00796f}
+.band{background:linear-gradient(135deg,#071a2c,#0b4a67);border-radius:24px;box-shadow:0 20px 42px -28px #071a2caa}
+h2{border:0;padding:0;font-size:24px}h2::after{content:"";display:block;width:52px;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--gold),var(--teal));margin-top:6px}
+button{background:linear-gradient(135deg,#00a99d,#00796f);color:#fff;border-radius:14px;box-shadow:0 10px 20px -12px #00796f}
+button:hover{background:linear-gradient(135deg,#00bfae,#00897b)}
+button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+input,select,textarea{border:1px solid var(--line);border-radius:14px;background:#f8fbfd}
+input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color:var(--teal);background:#fff}
+.chip{border-radius:14px}.chip.on{background:var(--ink);color:#fff}
+.apphead b{font-size:21px}.ministats{background:#f2f8fa;border:0;border-radius:18px;padding:14px}
+.api-badge{display:inline-flex;gap:6px;align-items:center;background:#e6f7f4;color:#00796f;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:800}
+.contract-badge{display:inline-flex;background:#fff4d6;color:#8a5f10;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:800}
+.api-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.api-form .wide{grid-column:1/-1}
+@media(max-width:640px){.api-form{grid-template-columns:1fr}.hero h1{font-size:30px}}
 </style>
 </head>
 <body>
 <div class="wrap">
 
   <div id="loginView">
-    <div style="text-align:end;margin-bottom:10px"><button class="langbtn" id="langBtnLogin" type="button">English</button></div><div class="hero"><h1>تَحكُّم <b>بوابة التاجر</b></h1><p>دخول آمن لحسابك: أرقامك وطلباتك ومنيوك في مكان واحد.</p></div>
+    <div style="text-align:end;margin-bottom:10px"><button class="langbtn" id="langBtnLogin" type="button">English</button></div><div class="hero"><h1>تَحكُّم</h1><p>كل تطبيقات التوصيل في واجهة واحدة — ربط رسمي بالـAPI، مبيعات وفواتير وتقارير بدون دخول بوابات.</p></div>
     <div class="card">
       <label>البريد الإلكتروني أو اسم المستخدم</label><input id="loginEmail" autocomplete="username">
       <label>كلمة المرور</label><div class="passwrap"><input id="loginPass" type="password" autocomplete="current-password"><button type="button" id="showPass" aria-label="إظهار كلمة المرور">إظهار</button></div>
@@ -174,7 +197,7 @@ select{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px
       </form>
     </dialog>
     <div class="chiprow" id="brandChips"></div>
-    <nav class="topnav no-print"><a class="brandNav" href="#overviewSection">نظرة عامة</a><a class="brandNav" href="#analyticsSection">التحليلات</a><a class="brandNav" href="#appsSection">التطبيقات</a><a class="brandNav" href="#invoicesSection">الفواتير</a><a class="brandNav" href="#reportsSection">التقارير</a><a class="brandNav" href="#menuSection">المنيو والعروض</a><a href="#adminSection" id="adminNav" class="hidden">العملاء والتراخيص</a><a href="#licenseSection" id="licenseNav" class="hidden">ترخيصي</a></nav>
+    <nav class="topnav no-print"><a class="brandNav" href="#overviewSection">نظرة عامة</a><a class="brandNav" href="#analyticsSection">التحليلات</a><a class="brandNav" href="#opsSection">مركز التشغيل</a><a class="brandNav" href="#appsSection">التطبيقات</a><a class="brandNav" href="#invoicesSection">الفواتير</a><a class="brandNav" href="#reportsSection">التقارير</a><a class="brandNav" href="#menuSection">المنيو والعروض</a><a href="#adminSection" id="adminNav" class="hidden">العملاء والتراخيص</a><a href="#licenseSection" id="licenseNav" class="hidden">ترخيصي</a></nav>
     <section id="licenseSection" class="hidden"><h2>ترخيصي وشروط الاستخدام</h2><div class="card" id="licenseCard"></div></section>
     <section id="adminSection" class="hidden"><h2>العملاء والتراخيص</h2>
     <div class="card">
@@ -219,7 +242,23 @@ select{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px
       <div class="chiprow" id="anDays"></div>
       <div id="anBody"><div class="mut">...جاري التحميل</div></div>
     </div>
-    </section><section id="appsSection"><h2>التطبيقات</h2>
+    </section><section id="opsSection"><h2>مركز التشغيل الشامل</h2>
+<div class="card"><div class="mut">أفضل ما في بوابات الشركاء، مجمّعًا لكل التطبيقات: حالة الطلبات، متوسط السلة، الإلغاءات، التقييمات، توفر المنيو، ساعات العمل، الحملات، ومطابقة التحويلات. ما لا يصل بالـAPI يظهر «بانتظار التعاقد» ولا نخترع أرقامًا.</div><div class="api-form"><div><label>قبول الطلبات تلقائيًا</label><select id="opsAuto"><option value="0">يدوي</option><option value="1">تلقائي</option></select></div>
+<div><label>حالة الفرع</label><select id="opsOpen"><option value="1">مفتوح</option><option value="0">مغلق مؤقتًا</option></select></div>
+<div><label>مزامنة المنيو المركزية</label><select id="opsMenu"><option value="1">مفعّلة</option><option value="0">موقوفة</option></select></div>
+<div><label>إيقاف صنف نافد 86</label><div class="mut">من توفر المنتج في بطاقة كل تطبيق</div></div>
+<div class="wide"><button class="small" id="opsSave">حفظ إعدادات التشغيل</button> <span class="mut" id="opsMsg"></span></div></div><div id="opsBody" style="margin-top:14px"></div></div>
+</section><section id="posSection"><h2>ربط الكاشير POS</h2>
+<div class="card"><div class="mut">تحكم يستقبل طلبات التطبيقات ويدفعها للكاشير، وحالة الطلب ترجع من الكاشير لتحكم. التفعيل الرسمي بعد تعاقد/وثائق شركة الكاشير، أو جرّب Mock الآن.</div>
+<div class="api-form">
+<div><label>التفعيل</label><select id="posEnabled"><option value="0">موقوف</option><option value="1">مفعّل</option></select></div>
+<div><label>الوضع</label><select id="posMode"><option value="live">رسمي</option><option value="mock">تجريبي Mock</option></select></div>
+<div><label>POS Base URL</label><input id="posBase" dir="ltr" placeholder="https://..."></div>
+<div><label>POS API Key</label><input id="posKey" type="password" dir="ltr" placeholder="لا يظهر بعد الحفظ"></div>
+<div><label>Orders Path</label><input id="posOrdersPath" dir="ltr" value="/orders"></div>
+<div><label>Status Path</label><input id="posStatusPath" dir="ltr" value="/orders/{id}/status"></div>
+<div class="wide"><button class="small" id="posSave">حفظ ربط الكاشير</button> <span class="mut" id="posMsg"></span></div>
+</div></div></section><section id="appsSection"><h2>تطبيقات التوصيل — ربط API</h2><div class="demonote">كل تطبيق له تعاقد ومفاتيح API خاصة به. لا نستخدم اسم مستخدم وكلمة مرور البوابة. اختر حالة التعاقد، واحفظ المفاتيح مشفرة بعد استلامها.</div>
     <div id="appSections"></div>
     </section><section id="invoicesSection"><h2>الفواتير</h2>
     <div class="card">
@@ -255,14 +294,15 @@ select{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px
         <button class="small" id="offerAdd">أضف</button>
       </div>
     </div>
-    </section><div class="foot">تحكم · بوابة إدارة تطبيقات التوصيل</div>
+    </section><div class="foot">تحكم · كل تطبيقات التوصيل في واجهة واحدة</div>
   </div>
 
 </div>
 <script>
 const $ = (id) => document.getElementById(id);
 const PLATFORM_AR = { hungerstation:'هنقرستيشن', jahez:'جاهز', toyou:'تويو', keeta:'كيتا', ninja:'نينجا', chefz:'ذا شيفز' };
-const ERR_AR = { orders_http_403:'بوابة التطبيق رفضت الوصول للطلبات. راجع صلاحية عرض الطلبات في حساب التاجر.', invalid_credentials:'بيانات الدخول غير صحيحة', needs_2fa:'الحساب يطلب رمز تحقق', portal_unreachable:'تعذر الوصول للبوابة', rate_limited:'البوابة رفضت بسبب كثرة المحاولات', session_expired:'انتهت الجلسة', portal_unexpected_response:'رد غير متوقع من البوابة', connector_not_implemented:'الربط لهذا التطبيق لم يُبنَ بعد', cloudflare_blocked:'البوابة تحجب الخادم، والسحب يتم عبر المتصفح', connector_exception:'خطأ داخلي في الربط' };
+const ERR_AR = { api_not_contracted:'لسه مفيش تعاقد API مفعّل مع التطبيق', api_not_configured:'التعاقد موجود لكن مفاتيح أو رابط API ناقص', api_auth_failed:'مفاتيح API مرفوضة', api_unreachable:'تعذر الوصول لواجهة API', api_bad_json:'رد API غير مفهوم', sync_paused:'المزامنة موقوفة بقرار المالك', rate_limited:'التطبيق حدّد عدد الطلبات مؤقتًا', connector_exception:'خطأ داخلي في الربط' };
+const CONTRACT_AR = { not_started:'لم يبدأ التعاقد', in_negotiation:'جاري التعاقد', contracted:'تم التعاقد', keys_received:'استلمنا المفاتيح', live:'يعمل رسميًا' };
 function syncInfo(acc) {
     const pend = acc.pending_pull ? ' · <span style="color:#b26a00">طلب سحب جاري التنفيذ...</span>' : '';
     const t = acc.last_sync_at ? new Date(acc.last_sync_at).toLocaleString('ar-EG') : 'لم تتم مزامنة بعد';
@@ -270,7 +310,7 @@ function syncInfo(acc) {
     const base = acc.last_success_at || acc.created_at;
     const staleDays = base ? Math.floor((Date.now() - new Date(base).getTime()) / 86400000) : 0;
     const stale = (acc.last_error || acc.status === 'broken' || acc.status === 'active') && staleDays >= 2
-        ? `<div class="warnnote">⚠ المزامنة متوقفة منذ ${staleDays} يوم تقريبا؛ الأرقام المعروضة لهذا التطبيق قديمة. جرّب «سحب الطلبات الآن» أو راجع بيانات الربط.</div>` : '';
+        ? `<div class="warnnote">⚠ المزامنة متوقفة منذ ${staleDays} يوم تقريبا؛ الأرقام المعروضة لهذا التطبيق قديمة. جرّب «مزامنة API الآن» أو راجع بيانات الربط.</div>` : '';
     return `<div class="mut" id="syncinfo-${acc.platform}">آخر مزامنة: ${t}${e}${pend}</div>${stale}`;
 }
 async function pullNow(accId, btn) {
@@ -437,7 +477,7 @@ async function selectBrand(id) {
         + (d.today_all ? ` · ملغي اليوم: ${d.today_cancelled} من ${d.today_all} (${d.today_cancel_rate ?? 0}%) بقيمة ${(d.today_cancelled_gross || 0).toLocaleString('en-US')} ر.س، غير محسوب في المبيعات.` : ' · لا طلبات حقيقية اليوم بعد.');
     const accounts = (await api(`/api/brands/${id}/platform-accounts`)).accounts;
     renderAlerts(accounts);
-    renderAppSections(d, accounts);
+    renderOps(d, accounts); loadPos(); loadOps(); renderAppSections(d, accounts);
     loadInvoices();
     loadAnalytics();
     renderInvoice(d);
@@ -593,6 +633,38 @@ $('reportGen').onclick = async () => {
     renderReports(currentBrand);
 };
 
+function apiForm(p, acc) {
+    const c = acc?.contract_status || 'not_started';
+    const cfg = acc?.api_config || {};
+    const opts = Object.entries(CONTRACT_AR).map(([v, ar]) => `<option value="${v}" ${v===c?'selected':''}>${ar}</option>`).join('');
+    return `<div class="api-form">
+      <div><label>حالة التعاقد</label><select id="contract-${p}">${opts}</select></div>
+      <div><label>وضع التشغيل</label><select id="mode-${p}"><option value="live" ${cfg.mode!=='mock'?'selected':''}>رسمي</option><option value="mock" ${cfg.mode==='mock'?'selected':''}>تجريبي Mock</option></select></div>
+      <div><label>Merchant / Chain / Branch ID</label><input id="u-${p}" autocomplete="off" value="${acc?.merchant_id || ''}" dir="ltr"></div>
+      <div><label>API Key / Client ID</label><input id="k-${p}" autocomplete="off" dir="ltr" placeholder="لا يظهر بعد الحفظ"></div>
+      <div><label>API Secret / Client Secret</label><input id="p-${p}" type="password" autocomplete="off" dir="ltr" placeholder="لا يظهر بعد الحفظ"></div>
+      <div><label>Base URL</label><input id="base-${p}" autocomplete="off" dir="ltr" value="${cfg.base_url || ''}" placeholder="https://..."></div>
+      <div class="wide"><label>Orders Path</label><input id="path-${p}" autocomplete="off" dir="ltr" value="${cfg.orders_path || ''}" placeholder="/orders"></div>
+      <div class="wide"><button class="small" data-p="${p}">حفظ إعدادات API</button></div>
+    </div><div class="mut">المفاتيح تُحفظ مشفرة ولا تظهر بعد الحفظ. المزامنة لا تعمل إلا بعد «استلمنا المفاتيح» أو «يعمل رسميًا»، ما عدا وضع Mock التجريبي.</div>`;
+}
+async function loadOps(){try{const r=await api(`/api/brands/${currentBrand}/ops-config`);$('opsAuto').value=r.ops.auto_accept?'1':'0';$('opsOpen').value=r.ops.branch_open===false?'0':'1';$('opsMenu').value=r.ops.menu_sync===false?'0':'1';}catch(e){}}
+document.addEventListener('click',async(e)=>{if(e.target.id!=='opsSave')return;await api(`/api/brands/${currentBrand}/ops-config`,{method:'POST',body:JSON.stringify({auto_accept:$('opsAuto').value==='1',branch_open:$('opsOpen').value==='1',menu_sync:$('opsMenu').value==='1'})});$('opsMsg').textContent='تم الحفظ — يُرسل للتطبيقات عبر API بعد التعاقد';});
+async function loadPos(){ try{ const r=await api(`/api/brands/${currentBrand}/pos-config`); $('posEnabled').value=r.pos.enabled?'1':'0'; $('posMode').value=r.pos.mode; $('posBase').value=r.pos.base_url||''; $('posOrdersPath').value=r.pos.orders_path||'/orders'; $('posStatusPath').value=r.pos.status_path||'/orders/{id}/status'; $('posMsg').textContent=r.has_key?'المفتاح محفوظ مشفرًا':''; }catch(e){} }
+document.addEventListener('click', async (e)=>{ if(e.target.id!=='posSave')return; await api(`/api/brands/${currentBrand}/pos-config`,{method:'POST',body:JSON.stringify({enabled:$('posEnabled').value==='1',mode:$('posMode').value,base_url:$('posBase').value.trim(),api_key:$('posKey').value,orders_path:$('posOrdersPath').value.trim(),status_path:$('posStatusPath').value.trim()})}); $('posKey').value=''; $('posMsg').textContent='تم الحفظ'; });
+function renderOps(d, accounts) {
+  const byAcc = Object.fromEntries((accounts||[]).map(a=>[a.platform,a]));
+  const rows = Object.entries(PLATFORM_AR).map(([p,ar])=>{
+    const v=d.by_platform[p]||{}; const a=byAcc[p];
+    const aov=v.orders?Math.round(v.gross/v.orders):0;
+    const menu=(d.menu||[]).filter(m=>m.platform===p);
+    const avail=menu.length?menu.filter(m=>m.available!==false).length+'/'+menu.length:'بانتظار API';
+    const rating=a?.rating?Number(a.rating).toFixed(1)+' ★':'بانتظار API';
+    return `<tr><td><b>${ar}</b><div class="mut">${CONTRACT_AR[a?.contract_status||'not_started']}</div></td><td>${v.today_all||0}</td><td>${aov} ر.س</td><td>${v.today_cancel_rate??0}%</td><td>${rating}</td><td>${avail}</td><td>${a?.opening_hours||'بانتظار API'}</td><td>${a?.last_error?(ERR_AR[a.last_error]||a.last_error):'جاهز للمتابعة'}</td></tr>`;
+  }).join('');
+  $('opsBody').innerHTML=`<div class="tblwrap"><table><thead><tr><th>التطبيق</th><th>طلبات اليوم</th><th>متوسط السلة</th><th>الإلغاء</th><th>التقييم</th><th>توفر المنيو</th><th>ساعات العمل</th><th>تنبيه تشغيل</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <div class="ministats" style="margin-top:14px"><div><b>الحملات والعروض</b>تُدار من قسم العروض وتُفعّل بالـAPI بعد التعاقد</div><div><b>مطابقة التحويلات</b>قارن صافي كل تطبيق بتحويله البنكي في الفواتير</div><div><b>الأكثر مبيعًا</b>في التحليلات عند وصول أصناف الطلبات بالـAPI</div><div><b>التنبيهات</b>توقف مزامنة أو ارتفاع إلغاء يظهر أعلى اللوحة</div></div>`;
+}
 function renderAppSections(d, accounts) {
     const rates = d.commission_rates || {};
     const byPlatform = Object.fromEntries(accounts.map((a) => [a.platform, a]));
@@ -608,34 +680,22 @@ function renderAppSections(d, accounts) {
         const items = menu.filter((m) => m.platform === p);
         const card = document.createElement('div');
         card.className = 'card';
-        const supported = ['toyou','hungerstation','jahez'].includes(p);
-        const supportNote = p === 'toyou' && acc?.last_error === 'orders_http_403'
-            ? '<div class="warnnote">تعذّر سحب طلبات تويو. الأرقام هنا من آخر بيانات متاحة، والصفر لا يعني عدم وجود طلبات.</div>'
-            : supported
-            ? '<div class="mut">السحب من بوابة هذا التطبيق مفعّل فعليًا ببيانات حساب مطعمك.</div>'
-            : '<div class="warnnote">ربط هذا التطبيق قيد التطوير: يمكنك حفظ بيانات الدخول مشفرة الآن، لكن سحب البيانات منه غير مفعّل بعد ولن تظهر أرقام منه حتى يكتمل الربط.</div>';
+        const contract = acc?.contract_status || 'not_started';
+        const supportNote = p === 'toyou'
+            ? '<div class="warnnote">تويو موقوف حاليًا بقرار المالك: لا دخول ولا مزامنة ولا اختبار. يظهر هنا لحالة التعاقد فقط.</div>'
+            : `<div class="mut"><span class="api-badge">API رسمي</span> <span class="contract-badge">${CONTRACT_AR[contract] || contract}</span></div>`;
         let credHtml;
         if (acc) {
             credHtml = `<span class="status ${acc.status}">${STATUS_AR[acc.status] || acc.status}</span> <span class="mut">${acc.username}</span>`;
         } else {
-            credHtml = `<div class="inlineform" style="grid-template-columns:1fr 1fr auto">
-                <div><label>اسم المستخدم</label><input id="u-${p}" autocomplete="off"></div>
-                <div><label>كلمة المرور</label><input id="p-${p}" type="password" autocomplete="off"></div>
-                <button class="small" data-p="${p}">ربط</button></div>
-                <div class="mut">بيانات الربط تُحفظ مشفرة (AES-256-GCM) على الخادم، ولا تظهر أبدا في الواجهة أو الردود؛ تُستخدم فقط لسحب طلباتك من بوابة التطبيق.</div>`;
+            credHtml = apiForm(p, acc);
         }
         card.innerHTML = `
             <div class="apphead"><b>${ar}</b>${v.demo ? '<span class="demobadge">تجريبي</span>' : ''}${acc ? credHtml : ''}<span class="spacer" style="flex:1"></span></div>
             ${acc ? '' : credHtml}
             ${supportNote}
-            ${acc ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${syncInfo(acc)}<button class="small" data-pull="${acc.id}" ${acc.pending_pull ? "disabled" : ""}>سحب الطلبات الآن</button><button class="small ghost" data-unlink="${acc.id}">إلغاء الربط</button></div>
-            <details style="margin-top:8px"><summary style="cursor:pointer">تحديث بيانات الدخول</summary>
-              <div class="inlineform" style="grid-template-columns:1fr 1fr auto;margin-top:8px">
-                <div><label>اسم المستخدم</label><input id="u-${p}" autocomplete="off"></div>
-                <div><label>كلمة المرور</label><input id="p-${p}" type="password" autocomplete="off"></div>
-                <button class="small" data-p="${p}">تحديث الربط</button></div>
-              <div class="mut">كلمة المرور تُحفظ مشفرة ولا تظهر بعد الحفظ.</div>
-            </details>` : ''}
+            ${acc ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${syncInfo(acc)}<button class="small" data-pull="${acc.id}" ${acc.pending_pull ? "disabled" : ""}>مزامنة API الآن</button><button class="small ghost" data-unlink="${acc.id}">إلغاء الربط</button></div>
+            <details style="margin-top:8px"><summary style="cursor:pointer">حالة التعاقد وإعدادات API</summary>${apiForm(p, acc)}</details>` : ''}
             ${v.demo_orders ? `<div class="mut">يوجد ${v.demo_orders} طلب تجريبي اليوم بقيمة ${v.demo_gross.toLocaleString('en-US')} ر.س غير محسوب في أرقام هذه البطاقة.</div>` : ''}
             <div class="ministats">
                 <div><b>${v.orders}</b>الطلبات المكتملة اليوم</div>
@@ -650,7 +710,7 @@ function renderAppSections(d, accounts) {
             <div class="mut">${v.cancelled && v.cancelled.count ? `${v.cancelled.count} طلب ملغي بقيمة ${v.cancelled.gross.toLocaleString('en-US')} ر.س` : 'لا توجد طلبات ملغاة.'}</div>
             ${(v.cancelled && v.cancelled.recent || []).map((c) => `<div class="row"><span title="${String(c.id).replace(/"/g, '')}">${c.date} · طلب ${shortId(c.id)}</span><span class="mut">${Number(c.gross).toLocaleString('en-US')} ر.س</span></div>`).join('')}
             <div class="subh">استيراد تقرير ${ar} (CSV / Excel)</div>
-            <div class="mut">لو السحب المباشر واقف، نزّل تقرير الطلبات من بوابة ${ar} وارفعه هنا: هيتحلّل ويتدمج في المبيعات والفواتير، وتكرار نفس الطلبات مش هيتعد مرتين.${acc && acc.last_import_at ? ` آخر استيراد: ${new Date(acc.last_import_at).toLocaleString('ar-EG')}.` : ''}</div>
+            <div class="mut">استيراد احتياطي اختياري لملف تقرير رسمي، وليس طريقة الربط الأساسية. الربط الأساسي API بعد التعاقد.${acc && acc.last_import_at ? ` آخر استيراد: ${new Date(acc.last_import_at).toLocaleString('ar-EG')}.` : ''}</div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px">
               <input type="file" id="imp-${p}" accept=".csv,.xlsx,.xls,.tsv,.txt" style="max-width:260px">
               <button class="small" data-import="${p}">استيراد الملف</button>
@@ -666,7 +726,7 @@ function renderAppSections(d, accounts) {
             </div>`;
         wrap.appendChild(card);
         const list = card.querySelector('#menu-' + p);
-        list.innerHTML = items.length ? '' : `<div class="mut">منيو ${ar} فارغ هنا لأن سحب المنيو من بوابة التطبيق غير مربوط بعد؛ الطلبات المسحوبة لا تحمل أسماء المنتجات. أضف منتجاتك يدويا من الأسفل لإدارة توفرها داخل تحكم، ولن تُنشر تلقائيا في التطبيق حتى يكتمل ربط المنيو.</div>`;
+        list.innerHTML = items.length ? '' : `<div class="mut">المنيو سيُربط عبر API التطبيق بعد التعاقد. حاليًا أضف منتجاتك داخل تحكم لإدارتها، ولن تُنشر تلقائيًا في التطبيق.</div>`;
         for (const m of items) list.appendChild(menuRow(m));
         const addBtn = card.querySelector('button[data-add]');
         addBtn.onclick = () => addProduct(p);
@@ -807,10 +867,11 @@ $('offerAdd').onclick = async () => {
 };
 
 async function connect(platform) {
-    const username = $('u-' + platform).value.trim();
-    const password = $('p-' + platform).value;
-    if (!username || !password) return;
-    await api(`/api/brands/${currentBrand}/platform-accounts`, { method: 'POST', body: JSON.stringify({ platform, username, password }) });
+    const body = { platform, merchant_id: $('u-' + platform).value.trim(),
+      api_key: $('k-' + platform).value.trim(), api_secret: $('p-' + platform).value,
+      contract_status: $('contract-' + platform).value, mode: $('mode-' + platform).value,
+      base_url: $('base-' + platform).value.trim(), orders_path: $('path-' + platform).value.trim() };
+    await api(`/api/brands/${currentBrand}/platform-accounts`, { method: 'POST', body: JSON.stringify(body) });
     selectBrand(currentBrand);
 }
 
@@ -1016,7 +1077,7 @@ const I18N = [
 ['الملخص المجمع: الفاتورة (اليوم)','Combined summary: invoice (today)'],['رسم المبيعات حسب التطبيق','Sales chart by app'],
 ['التقارير الأسبوعية (PDF)','Weekly reports (PDF)'],['أنشئ تقرير الأسبوع الماضي الآن','Generate last week report now'],
 ['منتجات مشتركة (كل التطبيقات)','Shared products (all apps)'],['العروض','Offers'],['اسم العرض','Offer name'],['خصم %','Discount %'],['أضف','Add'],
-['تحكم · بوابة إدارة تطبيقات التوصيل','Tahakkum · Delivery apps management portal'],
+['تحكم · كل تطبيقات التوصيل في واجهة واحدة','Tahakkum · Delivery apps management portal'],
 ['اختر الفترة ثم اطبع فاتورة كل تطبيق لوحده أو الفاتورة المجمعة لكل التطبيقات. زر الطباعة يفتح طباعة المتصفح، ومنها تقدر تحفظ PDF.','Choose a period, then print each app invoice separately or the combined invoice. The print button opens browser printing, where you can save as PDF.'],
 ['الفترة','Period'],['اليوم','Today'],['آخر 7 أيام','Last 7 days'],['آخر 30 يوم','Last 30 days'],['آخر 90 يوم','Last 90 days'],['من / إلى','From / to'],['من','From'],['إلى','To'],
 ['الفاتورة المجمعة','Combined invoice'],['تصدير Excel/CSV','Export Excel/CSV'],['🖨 طباعة / حفظ PDF','🖨 Print / Save PDF'],
@@ -1043,7 +1104,7 @@ const I18N = [
 ['حقيقي (لا طلبات في الفترة)','Real (no orders in period)'],['حقيقي','Real'],['تجريبي','Demo'],['غير مربوط','Not connected'],['مربوط ولا يسحب بيانات','Connected, not pulling data'],
 ['نشط','Active'],['قيد الربط','Linking'],['يحتاج إعداد','Needs setup'],['يحتاج رمز تحقق','Needs verification code'],['متوقف','Stopped'],
 ['آخر مزامنة:','Last sync:'],['لم تتم مزامنة بعد','No sync yet'],['تم سحب','Pulled'],['طلب سحب جاري التنفيذ...','Pull request in progress...'],
-['سحب الطلبات الآن','Pull orders now'],['إلغاء الربط','Unlink'],['تحديث بيانات الدخول','Update login credentials'],['تحديث الربط','Update link'],['كلمة المرور تُحفظ مشفرة ولا تظهر بعد الحفظ.','The password is stored encrypted and never shown after saving.'],['السحب من بوابة هذا التطبيق مفعّل فعليًا ببيانات حساب مطعمك.','Pulling from this app portal is actually enabled with your restaurant account credentials.'],['ربط هذا التطبيق قيد التطوير: يمكنك حفظ بيانات الدخول مشفرة الآن، لكن سحب البيانات منه غير مفعّل بعد ولن تظهر أرقام منه حتى يكتمل الربط.','This app connector is under development: you can save credentials encrypted now, but data pulling is not enabled yet and no figures will appear until it is complete.'],['اسم المستخدم','Username'],['ربط','Connect'],
+['مزامنة API الآن','Pull orders now'],['إلغاء الربط','Unlink'],['تحديث بيانات الدخول','Update login credentials'],['تحديث الربط','Update link'],['كلمة المرور تُحفظ مشفرة ولا تظهر بعد الحفظ.','The password is stored encrypted and never shown after saving.'],['السحب من بوابة هذا التطبيق مفعّل فعليًا ببيانات حساب مطعمك.','Pulling from this app portal is actually enabled with your restaurant account credentials.'],['ربط هذا التطبيق قيد التطوير: يمكنك حفظ بيانات الدخول مشفرة الآن، لكن سحب البيانات منه غير مفعّل بعد ولن تظهر أرقام منه حتى يكتمل الربط.','This app connector is under development: you can save credentials encrypted now, but data pulling is not enabled yet and no figures will appear until it is complete.'],['اسم المستخدم','Username'],['ربط','Connect'],
 ['بيانات الربط تُحفظ مشفرة (AES-256-GCM) على الخادم، ولا تظهر أبدا في الواجهة أو الردود؛ تُستخدم فقط لسحب طلباتك من بوابة التطبيق.','Link credentials are stored encrypted (AES-256-GCM) on the server and never shown in the interface or responses; they are only used to pull your orders from the app portal.'],
 ['قبل النسبة','Before commission'],['ملغي اليوم:','Cancelled today:'],['من','of'],['غير محسوب في مبيعات اليوم.','excluded from today sales.'],
 ['مبيعات آخر 7 أيام:','Last 7 days sales:'],['الطلبات الملغاة (آخر 6 شهور)','Cancelled orders (last 6 months)'],

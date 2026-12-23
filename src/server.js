@@ -7,11 +7,10 @@ import { Store } from './store.js';
 import { encryptSecret, decryptSecret, hashPassword, verifyPassword, randomToken } from './vault.js';
 import { seed, seedCatalog } from './seed.js';
 import { startScheduler } from './scheduler.js';
-import { PLATFORMS, getConnector } from './connectors/index.js';
-import { mapApiOrder } from './connectors/jahez-api.js';
-import { mapOrder as mapJahezPortalOrder } from './connectors/jahez-portal.js';
+import { PLATFORMS, API_PLATFORMS, CONTRACT_STATUSES, getConnector, mapApiOrder } from './connectors/index.js';
 import { generateWeeklyReport, previousWeekRange } from './report.js';
 import { parseReportFile, mergeImportedOrders, SAMPLE_CSV } from './import-orders.js';
+import { pushOrderToPos, posConfig, POS_STATUSES } from './pos.js';
 
 const DATA_DIR = process.env.DATA_DIR || new URL('../data', import.meta.url).pathname;
 const PORT = Number(process.env.PORT || 8080);
@@ -293,7 +292,7 @@ function brandAnalytics(brandId, days, platformFilter, statusFilter, search) {
         else if (demoPo.length) source = 'demo';
         else if (acc) source = acc.status === 'active' && !acc.last_error ? 'real_no_orders' : 'connected_not_working';
         // Sync health: stale when an account that should be pulling has had
-        // no successful sync for over 48 hours (e.g. portal-blocked Jahez).
+        // no successful API sync for over 48 hours.
         const lastOk = acc ? (acc.last_success_at || (acc.status === 'active' && !acc.last_error ? acc.last_sync_at : null)) : null;
         const staleHours = acc && acc.status !== 'needs_setup' && acc.status !== 'invalid_credentials'
             ? (lastOk ? Math.floor((Date.now() - new Date(lastOk).getTime()) / 3600000) : null) : null;
@@ -515,14 +514,6 @@ const server = http.createServer(async (req, res) => {
         }
         if (url.pathname === '/health') return send(res, 200, { ok: true, at: new Date().toISOString() });
 
-        // Shared check for the import-token routes (env JZ_IMPORT_TOKEN).
-        const importTokenOk = (req) => {
-            const expected = process.env.JZ_IMPORT_TOKEN || '';
-            if (!expected) return 'unconfigured';
-            const got = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-            const ab = Buffer.from(got), bb = Buffer.from(expected);
-            return got && ab.length === bb.length && crypto.timingSafeEqual(ab, bb) ? 'ok' : 'bad';
-        };
 
         // Jahez integration webhook (official push path, prepped 2026-12-07,
         // UNTESTED until Jahez registers it): their integration team POSTs
@@ -580,95 +571,27 @@ const server = http.createServer(async (req, res) => {
             await store.flush();
             return send(res, 200, { ok: true, order: mapped.platform_order_id, action: existing ? 'updated' : 'created' });
         }
-        // Owner-only Jahez import (added 2026-12-07). Jahez's portal is
-        // Cloudflare-blocked from Render, so the pull runs in the USER's own
-        // browser (bookmarklet on his logged-in Jahez portal tab) and posts
-        // the raw orders-history rows here. Auth: bearer token from env
-        // JZ_IMPORT_TOKEN (import scope only; rotate = change the env var).
-        // CORS is opened for the Jahez portal origin only, on this route only.
-        if (url.pathname === '/api/import/jahez' && req.method === 'OPTIONS') {
-            return send(res, 204, '', {
-                'access-control-allow-origin': 'https://restaurant-portal.jahez.net',
-                'access-control-allow-methods': 'POST, OPTIONS',
-                'access-control-allow-headers': 'content-type, authorization',
-                'access-control-max-age': '86400',
-            });
-        }
-        if (url.pathname === '/api/import/jahez' && req.method === 'POST') {
-            const cors = { 'access-control-allow-origin': 'https://restaurant-portal.jahez.net' };
-            const expected = process.env.JZ_IMPORT_TOKEN || '';
-            if (!expected) return send(res, 503, { error: 'import_not_configured' }, cors);
-            const got = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-            const ab = Buffer.from(got), bb = Buffer.from(expected);
-            if (!got || ab.length !== bb.length || !crypto.timingSafeEqual(ab, bb)) {
-                return send(res, 401, { error: 'invalid_token' }, cors);
-            }
-            let body;
-            try { body = await readBody(req); } catch { return send(res, 400, { error: 'bad_json' }, cors); }
-            const rows = Array.isArray(body) ? body
-                : Array.isArray(body && body.orders) ? body.orders
-                : Array.isArray(body && body.result) ? body.result : [];
-            if (!rows.length) return send(res, 400, { error: 'no_orders' }, cors);
-            const jzAccounts = store.find('platform_accounts', (x) => x.platform === 'jahez');
-            const brandIds = [...new Set(jzAccounts.map((x) => x.brand_id))];
-            if (brandIds.length !== 1) return send(res, 409, { error: 'ambiguous_brand', hint: 'exactly one brand must have a Jahez account' }, cors);
-            const acc = jzAccounts.find((x) => x.brand_id === brandIds[0]);
-            if (brandTenantBlocked(acc.brand_id)) return send(res, 403, { error: 'license_inactive' }, cors);
-            let created = 0, updated = 0, skipped = 0;
-            store.remove('orders', (o) => o.brand_id === acc.brand_id && o.platform === 'jahez' && o.demo);
-            for (const raw of rows) {
-                const o = mapJahezPortalOrder(raw);
-                if (!o || !o.platform_order_id) { skipped++; continue; }
-                const existing = store.one('orders', (x) => x.brand_id === acc.brand_id && x.platform === 'jahez' && x.platform_order_id === o.platform_order_id);
-                if (existing) {
-                    store.update('orders', existing.id, { status: o.status, gross: o.gross, net: o.net, placed_at: o.placed_at, demo: false });
-                    updated++;
-                } else {
-                    store.insert('orders', {
-                        brand_id: acc.brand_id, platform: 'jahez',
-                        platform_order_id: o.platform_order_id,
-                        status: o.status || 'completed', gross: o.gross || 0,
-                        commission_rate: o.commission_rate ?? 0, net: o.net ?? (o.gross || 0),
-                        placed_at: o.placed_at || new Date().toISOString(), demo: false,
-                    });
-                    created++;
-                }
-            }
-            store.insert('sync_jobs', { brand_id: acc.brand_id, platform: 'jahez', type: 'browser_import', orders: created + updated, at: new Date().toISOString() });
-            store.update('platform_accounts', acc.id, { status: 'active', last_error: null, last_sync_at: new Date().toISOString(), last_rows: created + updated });
-            await store.flush();
-            return send(res, 200, { ok: true, created, updated, skipped }, cors);
-        }
-        // Watcher-facing pull-request queue (generic per platform, added
-        // 2026-12-07): the dashboard's sync button creates a request; when
-        // the server cannot reach the portal itself (Jahez is Cloudflare-
-        // blocked from Render), the approved browser-route watcher picks it
-        // up here, pulls the orders through a logged-in portal session,
-        // imports them via /api/import/jahez and marks the request complete.
-        if (url.pathname === '/api/pull-requests/pending' && req.method === 'GET') {
-            const t = importTokenOk(req);
-            if (t === 'unconfigured') return send(res, 503, { error: 'import_not_configured' });
-            if (t !== 'ok') return send(res, 401, { error: 'invalid_token' });
-            const pending = store.find('pull_requests', (p) => p.status === 'pending' && !brandTenantBlocked(p.brand_id))
-                .sort((a, b) => String(a.requested_at).localeCompare(String(b.requested_at)))[0] || null;
-            return send(res, 200, { pending });
-        }
-        if (url.pathname === '/api/pull-requests/complete' && req.method === 'POST') {
-            const t = importTokenOk(req);
-            if (t === 'unconfigured') return send(res, 503, { error: 'import_not_configured' });
-            if (t !== 'ok') return send(res, 401, { error: 'invalid_token' });
-            let body;
-            try { body = await readBody(req); } catch { return send(res, 400, { error: 'bad_json' }); }
-            const row = store.one('pull_requests', (p) => p.id === String(body && body.id || ''));
-            if (!row) return send(res, 404, { error: 'not_found' });
-            store.update('pull_requests', row.id, {
-                status: body.ok ? 'done' : 'failed', finished_at: new Date().toISOString(),
-                result: { created: Number(body.created) || 0, updated: Number(body.updated) || 0, error: body.error || null },
-            });
-            await store.flush();
-            return send(res, 200, { ok: true });
-        }
 
+        // POS status callback: cashier reports accepted/preparing/ready/etc.
+        // Auth: header x-tahakkum-pos-key must match the brand's stored POS key
+        // (or env POS_WEBHOOK_KEY for a shared vendor key).
+        if (url.pathname === '/api/webhooks/pos' && req.method === 'POST') {
+            let payload; try { payload = await readBody(req); } catch { return send(res, 400, { error: 'bad_json' }); }
+            const brand = store.one('brands', (b) => b.id === String(payload.brand_id || ''));
+            if (!brand) return send(res, 404, { error: 'brand_not_found' });
+            const got = String(req.headers['x-tahakkum-pos-key'] || '');
+            let expected = process.env.POS_WEBHOOK_KEY || '';
+            if (!expected && brand.pos_vault_ref) { try { expected = decryptSecret(brand.pos_vault_ref); } catch {} }
+            if (!expected || got !== expected) return send(res, 401, { error: 'invalid_pos_key' });
+            const status = String(payload.status || '');
+            if (!POS_STATUSES.includes(status)) return send(res, 400, { error: 'bad_status', statuses: POS_STATUSES });
+            const order = store.one('orders', (o) => o.brand_id === brand.id &&
+                (o.pos_order_id === String(payload.pos_order_id || '') || o.platform_order_id === String(payload.platform_order_id || '')));
+            if (!order) return send(res, 404, { error: 'order_not_found' });
+            store.update('orders', order.id, { pos_status: status, status: status === 'delivered' ? 'completed' : status, pos_status_at: new Date().toISOString() });
+            await store.flush();
+            return send(res, 200, { ok: true, order: order.platform_order_id, pos_status: status });
+        }
         if (!url.pathname.startsWith('/api/')) {
             const file = path.join(PUBLIC_DIR, url.pathname === '/' ? 'index.html' : url.pathname);
             if (file.startsWith(PUBLIC_DIR) && fs.existsSync(file) && fs.statSync(file).isFile()) {
@@ -744,7 +667,7 @@ const server = http.createServer(async (req, res) => {
             return send(res, 200, { brands });
         }
 
-        // Client onboarding (owner sells a licensed portal per restaurant):
+        // Client onboarding (owner sells a licensed dashboard per restaurant):
         // creates the tenant login, its license and its first brand. The
         // initial password is owner-chosen or generated and returned ONCE.
         if (url.pathname === '/api/admin/merchants' && req.method === 'POST' && user.role === 'owner') {
@@ -1082,18 +1005,66 @@ const server = http.createServer(async (req, res) => {
             return send(res, 200, { offer: store.one('offers', (o) => o.id === offer.id) });
         }
 
+
+
+        const opsMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/ops-config$/);
+        if (opsMatch && !canAccess(opsMatch[1])) return send(res, 403, { error: 'forbidden' });
+        if (opsMatch && req.method === 'GET') {
+            const brand = store.one('brands', (b) => b.id === opsMatch[1]);
+            return send(res, 200, { ops: brand?.ops_config || { auto_accept:false, branch_open:true, menu_sync:true } });
+        }
+        if (opsMatch && req.method === 'POST') {
+            const body = await readBody(req);
+            store.update('brands', opsMatch[1], { ops_config: { auto_accept:!!body.auto_accept, branch_open:body.branch_open!==false, menu_sync:body.menu_sync!==false, updated_at:new Date().toISOString() } });
+            await store.flush();
+            return send(res, 200, { ops: store.one('brands',(b)=>b.id===opsMatch[1]).ops_config, note:'saved; sent to apps only via contracted API routes' });
+        }
+        const posMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/pos-config$/);
+        if (posMatch && !canAccess(posMatch[1])) return send(res, 403, { error: 'forbidden' });
+        if (posMatch && req.method === 'GET') {
+            const brand = store.one('brands', (b) => b.id === posMatch[1]);
+            return send(res, 200, { pos: posConfig(brand), has_key: !!brand?.pos_vault_ref });
+        }
+        if (posMatch && req.method === 'POST') {
+            const body = await readBody(req);
+            const base_url = String(body.base_url || '').trim().replace(/\/$/, '');
+            if (base_url && !/^https:\/\//i.test(base_url)) return send(res, 400, { error: 'pos_base_must_be_https' });
+            const brand = store.one('brands', (b) => b.id === posMatch[1]);
+            if (!brand) return send(res, 404, { error: 'not_found' });
+            store.update('brands', brand.id, {
+                pos_config: { enabled: !!body.enabled, mode: body.mode === 'mock' ? 'mock' : 'live', base_url,
+                    orders_path: String(body.orders_path || '/orders').trim(), status_path: String(body.status_path || '/orders/{id}/status').trim() },
+                ...(body.api_key ? { pos_vault_ref: encryptSecret(String(body.api_key)) } : {}),
+            });
+            store.insert('audit_log', { actor: user.email, action: 'pos_config_stored', brand_id: brand.id });
+            await store.flush();
+            const fresh = store.one('brands', (b) => b.id === brand.id);
+            return send(res, 200, { pos: posConfig(fresh), has_key: !!fresh.pos_vault_ref });
+        }
+        const posPushMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/orders\/([^/]+)\/push-pos$/);
+        if (posPushMatch && req.method === 'POST') {
+            if (!canAccess(posPushMatch[1])) return send(res, 403, { error: 'forbidden' });
+            const brand = store.one('brands', (b) => b.id === posPushMatch[1]);
+            const order = store.one('orders', (o) => o.brand_id === posPushMatch[1] && (o.id === posPushMatch[2] || o.platform_order_id === posPushMatch[2]));
+            if (!brand || !order) return send(res, 404, { error: 'not_found' });
+            const result = await pushOrderToPos(store, brand, order);
+            await store.flush();
+            return send(res, 200, result);
+        }
         const accMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/platform-accounts$/);
         if (accMatch && !canAccess(accMatch[1])) return send(res, 403, { error: 'forbidden' });
+        const safeAccount = (a) => {
+            const { vault_ref, username, ...safe } = a;
+            const mask = (v) => { const x = String(v || ''); return x.length > 4 ? x.slice(0,2) + '•••' + x.slice(-2) : (x ? '•••' : ''); };
+            return { ...safe, username: mask(a.merchant_id || username), merchant_id: a.merchant_id || '',
+                contract_status: CONTRACT_STATUSES.includes(a.contract_status) ? a.contract_status : 'not_started',
+                api_mode: a.api_config?.mode || a.api_mode || 'live',
+                api_config: { base_url: a.api_config?.base_url || '', orders_path: a.api_config?.orders_path || '', mode: a.api_config?.mode || a.api_mode || 'live' },
+                pending_pull: false, connector_supported: true,
+                api: API_PLATFORMS[a.platform] ? { auth: API_PLATFORMS[a.platform].auth, onboarding: API_PLATFORMS[a.platform].onboarding, disabled: !!API_PLATFORMS[a.platform].disabled } : null };
+        };
         if (accMatch && req.method === 'GET') {
-            const maskUser = (u) => {
-                const v = String(u || '');
-                const at = v.indexOf('@');
-                if (at > 0) return v.slice(0, 1) + '•••' + v.slice(at);
-                return v.length > 2 ? v.slice(0, 1) + '•••' + v.slice(-1) : '•••';
-            };
-            const accounts = store.find('platform_accounts', (a) => a.brand_id === accMatch[1])
-                .map(({ vault_ref, ...safe }) => ({ ...safe, status: safe.platform === 'toyou' && safe.last_error === 'orders_http_403' ? 'needs_setup' : safe.status, username: maskUser(safe.username), password: '••••••••', pending_pull: !!store.one('pull_requests', (p) => p.account_id === safe.id && p.status === 'pending'), connector_supported: ['toyou','hungerstation','jahez'].includes(safe.platform) }));
-            return send(res, 200, { accounts });
+            return send(res, 200, { accounts: store.find('platform_accounts', (a) => a.brand_id === accMatch[1]).map(safeAccount), platforms: API_PLATFORMS, contract_statuses: CONTRACT_STATUSES });
         }
         const unlinkMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/platform-accounts\/([^/]+)$/);
         if (unlinkMatch && req.method === 'DELETE') {
@@ -1101,115 +1072,47 @@ const server = http.createServer(async (req, res) => {
             const acc = store.one('platform_accounts', (a) => a.id === unlinkMatch[2] && a.brand_id === unlinkMatch[1]);
             if (!acc) return send(res, 404, { error: 'not_found' });
             store.remove('platform_accounts', (a) => a.id === acc.id);
-            store.remove('pull_requests', (r) => r.account_id === acc.id && r.status === 'pending');
-            store.insert('audit_log', { actor: user.email, action: 'credential_unlinked', platform: acc.platform, account_id: acc.id });
+            store.insert('audit_log', { actor: user.email, action: 'api_credential_unlinked', platform: acc.platform, account_id: acc.id });
             await store.flush();
             return send(res, 200, { ok: true });
         }
-        const pullReqMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/platform-accounts\/([^/]+)\/pull-request$/);
+        const pullReqMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/platform-accounts\/([^/]+)\/(?:pull-request|sync)$/);
         if (pullReqMatch && req.method === 'POST') {
-            // One on-demand sync button for every connected app (user's ask,
-            // 2026-12-07): try the server-side connector right away; when the
-            // portal blocks datacenter access (Jahez/Cloudflare today), the
-            // request stays pending for the approved browser-route watcher.
             if (!canAccess(pullReqMatch[1])) return send(res, 403, { error: 'forbidden' });
             const acc = store.one('platform_accounts', (a) => a.id === pullReqMatch[2] && a.brand_id === pullReqMatch[1]);
             if (!acc) return send(res, 404, { error: 'not_found' });
-            const existingPending = store.one('pull_requests', (p) => p.account_id === acc.id && p.status === 'pending');
-            if (existingPending) return send(res, 200, { ok: true, id: existingPending.id, pending: true, already: true });
-            const row = store.insert('pull_requests', { brand_id: pullReqMatch[1], account_id: acc.id, platform: acc.platform, status: 'pending', requested_at: new Date().toISOString(), requested_by: user.email });
-            await store.flush();
-            let result = null;
-            try { result = await scheduler.syncAccount(acc, { manual: true }); } catch (e) { result = { ok: false, reason: 'connector_exception' }; }
-            if (result && result.ok) {
-                const fresh = store.one('platform_accounts', (a) => a.id === acc.id);
-                store.update('pull_requests', row.id, { status: 'done', finished_at: new Date().toISOString(), result: { server: true, rows: (fresh && fresh.last_rows) || 0 } });
-                await store.flush();
-                return send(res, 200, { ok: true, id: row.id, immediate: true, rows: (fresh && fresh.last_rows) || 0 });
-            }
-            const reason = (result && result.reason) || 'unknown';
-            if (reason === 'cloudflare_blocked' || reason === 'portal_unreachable') {
-                return send(res, 200, { ok: true, id: row.id, pending: true, reason });
-            }
-            store.update('pull_requests', row.id, { status: 'failed', finished_at: new Date().toISOString(), result: { error: reason } });
-            await store.flush();
-            return send(res, 200, { ok: false, id: row.id, reason });
-        }
-        const syncMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/platform-accounts\/([^/]+)\/sync$/);
-        if (syncMatch && req.method === 'POST') {
-            if (!canAccess(syncMatch[1])) return send(res, 403, { error: 'forbidden' });
-            const acc = store.one('platform_accounts', (a) => a.id === syncMatch[2] && a.brand_id === syncMatch[1]);
-            if (!acc) return send(res, 404, { error: 'not_found' });
             const result = await scheduler.syncAccount(acc, { manual: true });
             const fresh = store.one('platform_accounts', (a) => a.id === acc.id);
-            return send(res, 200, { ok: !!(result && result.ok), reason: result && result.reason || null, rows: fresh.last_rows || 0, last_sync_at: fresh.last_sync_at, last_error: fresh.last_error || null });
+            return send(res, 200, { ok: !!(result && result.ok), reason: result?.reason || null, rows: fresh?.last_rows || 0, last_sync_at: fresh?.last_sync_at || null, last_error: fresh?.last_error || null });
         }
         if (accMatch && req.method === 'POST') {
-            const { platform, username, password } = await readBody(req);
-            if (!PLATFORMS.includes(platform) || !username || !password) return send(res, 400, { error: 'bad_request', platforms: PLATFORMS });
-            // One linked account per brand+platform: re-posting updates the
-            // stored credentials (encrypted) instead of duplicating.
+            const body = await readBody(req);
+            const platform = body.platform;
+            if (!PLATFORMS.includes(platform)) return send(res, 400, { error: 'bad_platform', platforms: PLATFORMS });
+            // API credentials only. Legacy username/password field names are
+            // accepted as merchant_id/api_secret aliases during migration, but
+            // are never used for portal login (that code no longer exists).
+            const merchant_id = String(body.merchant_id || body.username || '').trim();
+            const api_key = String(body.api_key || body.client_id || '').trim();
+            const api_secret = String(body.api_secret || body.client_secret || body.password || '').trim();
+            const contract_status = CONTRACT_STATUSES.includes(body.contract_status) ? body.contract_status : 'not_started';
+            const mode = body.mode === 'mock' ? 'mock' : 'live';
+            const api_config = { mode, merchant_id,
+                base_url: String(body.base_url || '').trim().replace(/\/$/, ''),
+                orders_path: String(body.orders_path || '').trim() };
+            if (api_config.base_url && !/^https:\/\//i.test(api_config.base_url)) return send(res, 400, { error: 'api_base_must_be_https' });
             let acc = store.one('platform_accounts', (a) => a.brand_id === accMatch[1] && a.platform === platform);
-            if (acc) {
-                store.update('platform_accounts', acc.id, {
-                    username: String(username), vault_ref: encryptSecret(password),
-                    status: 'pending', consecutive_failures: 0, last_error: null,
-                });
-                acc = store.one('platform_accounts', (a) => a.id === acc.id);
-            } else {
-                acc = store.insert('platform_accounts', {
-                    brand_id: accMatch[1], platform, username: String(username),
-                    vault_ref: encryptSecret(password), status: 'pending', consecutive_failures: 0,
-                });
-            }
-            store.insert('audit_log', { actor: user.email, action: 'credential_stored', platform, account_id: acc.id });
-            // Real pull first: try the platform connector (portal login with the
-            // merchant's own credentials). On success, store the real orders.
-            const readSecret = async (a) => decryptSecret(a.vault_ref);
-            let result = { ok: false, reason: 'connector_not_implemented' };
-            let pulled = 0;
-            let ordersVerified = false;
-            try {
-                const connector = await getConnector(platform);
-                if (connector && connector.login) {
-                    result = await connector.login(acc, { readSecret });
-                    if (result.ok && result.session && connector.fetchOrders) {
-                        const fo = await connector.fetchOrders(acc, { readSecret, session: result.session });
-                        ordersVerified = fo.ok;
-                        if (!fo.ok) result = { ok: false, reason: fo.reason || 'orders_unavailable' };
-                        if (fo.ok && fo.orders && fo.orders.length) {
-                            for (const o of fo.orders) {
-                                if (store.find('orders', (x) => x.brand_id === accMatch[1] && x.platform === platform && x.platform_order_id === o.platform_order_id).length) continue;
-                                store.insert('orders', {
-                                    brand_id: accMatch[1], platform,
-                                    platform_order_id: o.platform_order_id,
-                                    status: o.status || 'completed', gross: o.gross || 0,
-                                    commission_rate: o.commission_rate ?? 0.18, net: o.net ?? (o.gross || 0) * 0.82,
-                                    placed_at: o.placed_at || new Date().toISOString(), demo: false,
-                                });
-                                pulled++;
-                            }
-                            // Real data wins: drop the demo orders for this platform.
-                            store.remove('orders', (o) => o.brand_id === accMatch[1] && o.platform === platform && o.demo);
-                            store.insert('sync_jobs', { brand_id: accMatch[1], platform, type: 'real_sync', orders: pulled, at: new Date().toISOString() });
-                        }
-                    }
-                }
-            } catch (e) {
-                result = { ok: false, reason: 'portal_error' };
-            }
-            // No fabricated demo orders on a failed pull: invented figures
-            // mixed into totals destroyed trust in every number. The app
-            // card shows its real state (needs_setup / error) instead.
-            const status = result.ok ? 'active'
-                : result.reason === 'invalid_credentials' ? 'invalid_credentials'
-                : result.reason === 'needs_2fa' ? 'needs_2fa'
-                : 'needs_setup';
-            const linkedAt = new Date().toISOString();
-            store.update('platform_accounts', acc.id, { status, last_error: result.ok ? null : result.reason, last_sync_at: linkedAt, last_rows: pulled, ...(ordersVerified ? { last_success_at: linkedAt } : {}) });
-            await store.flush();
-            const { vault_ref, ...safe } = store.one('platform_accounts', (a) => a.id === acc.id);
-            return send(res, 200, { account: { ...safe, username: undefined, connector_supported: ['toyou','hungerstation','jahez'].includes(platform) }, verify: { ok: result.ok, reason: result.reason || null } });
+            const fields = { merchant_id, username: merchant_id, contract_status, api_mode: mode, api_config,
+                status: 'pending', consecutive_failures: 0, last_error: null,
+                ...(api_key || api_secret ? { vault_ref: encryptSecret(JSON.stringify({ api_key, api_secret, client_id: api_key, client_secret: api_secret })) } : {}) };
+            if (acc) { store.update('platform_accounts', acc.id, fields); acc = store.one('platform_accounts', (a) => a.id === acc.id); }
+            else acc = store.insert('platform_accounts', { brand_id: accMatch[1], platform, vault_ref: fields.vault_ref || '', ...fields });
+            store.insert('audit_log', { actor: user.email, action: 'api_config_stored', platform, account_id: acc.id, contract_status });
+            // Verify only through the official API connector. Uncontracted or
+            // ToYou accounts return immediately with no network call.
+            const result = await scheduler.syncAccount(acc, { manual: true });
+            const fresh = store.one('platform_accounts', (a) => a.id === acc.id);
+            return send(res, 200, { account: safeAccount(fresh), verify: { ok: !!result.ok, reason: result.reason || null, rows: fresh.last_rows || 0 } });
         }
 
         if (url.pathname === '/api/admin/sync-jobs' && user.role === 'owner') {

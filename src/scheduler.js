@@ -5,12 +5,24 @@
 import { getConnector } from './connectors/index.js';
 import { decryptSecret } from './vault.js';
 import { generateWeeklyReport, previousWeekRange } from './report.js';
+import { pushOrderToPos } from './pos.js';
 
 const ORDERS_INTERVAL_MS = 10 * 60 * 1000;   // orders every 10 minutes
 const MAX_CONSECUTIVE_FAILURES = 3;
 
+// ToYou sync is paused by default (owner stop order 2026-12-19: no ToYou
+// login/sync/pulling at all until he explicitly reverses it). The scheduler
+// must not retry a linked ToYou account on its own, and manual sync is
+// refused too. Re-enable only by setting TAHAKKUM_ENABLE_TOYOU_SYNC=1.
+export function platformSyncPaused(platform, env = process.env) {
+    return platform === 'toyou' && env.TAHAKKUM_ENABLE_TOYOU_SYNC !== '1';
+}
+
 export function startScheduler(store, log = console.log) {
     async function syncAccount(acc, { manual = false } = {}) {
+        if (platformSyncPaused(acc.platform)) {
+            return { ok: false, reason: 'sync_paused', orders: [] };
+        }
         const connector = await getConnector(acc.platform);
         const readSecret = async (a) => decryptSecret(a.vault_ref);
         const job = store.insert('sync_jobs', {
@@ -26,8 +38,9 @@ export function startScheduler(store, log = console.log) {
             last_error: result.ok ? null : (result.reason || 'unknown'),
             last_rows: result.ok ? result.orders.length : 0,
         });
-        if (!result.ok && /_not_mapped$/.test(result.reason || '')) {
-            // Endpoint not mapped yet for this connector: not an account failure.
+        if (!result.ok && ['api_not_contracted','api_not_configured','sync_paused'].includes(result.reason)) {
+            // No partner contract/keys yet: not an account failure, no retry loop.
+            store.update('platform_accounts', acc.id, { status: 'needs_setup', consecutive_failures: 0 });
             store.update('sync_jobs', job.id, { status: 'skipped', error: result.reason, finished_at: new Date().toISOString() });
             await store.flush();
             return result;
@@ -42,16 +55,16 @@ export function startScheduler(store, log = console.log) {
                     if (o.customer_hash && !ex[0].customer_hash) store.update('orders', ex[0].id, { customer_hash: o.customer_hash });
                     continue;
                 }
-                store.insert('orders', { ...o, brand_id: acc.brand_id, platform: acc.platform });
+                const inserted = store.insert('orders', { ...o, brand_id: acc.brand_id, platform: acc.platform });
+                const brand = store.one('brands', (b) => b.id === acc.brand_id);
+                if (brand) await pushOrderToPos(store, brand, inserted).catch(() => {});
             }
             store.update('platform_accounts', acc.id, { status: 'active', consecutive_failures: 0, last_success_at: new Date().toISOString() });
             store.update('sync_jobs', job.id, { status: 'done', rows_pulled: result.orders.length, finished_at: new Date().toISOString() });
             await store.flush();
         } else {
             const failures = (acc.consecutive_failures || 0) + 1;
-            const reasonStatus = result.reason === 'invalid_credentials' ? 'invalid_credentials'
-                : result.reason === 'needs_2fa' ? 'needs_2fa'
-                : acc.platform === 'toyou' && result.reason === 'orders_http_403' ? 'needs_setup' : null;
+            const reasonStatus = result.reason === 'api_auth_failed' ? 'invalid_credentials' : null;
             store.update('platform_accounts', acc.id, {
                 consecutive_failures: failures,
                 status: reasonStatus || (failures >= MAX_CONSECUTIVE_FAILURES ? 'broken' : acc.status),
@@ -80,13 +93,11 @@ export function startScheduler(store, log = console.log) {
     }
     async function tickOnce() {
         // Suspended/expired clients stop syncing until renewed.
-        // ToYou 403 accounts are retried at most every 6 hours (not never):
-        // a gateway-side refusal can lift, and a deploy with new routes must
-        // get one live attempt without a human pressing sync. Manual pull
-        // from the UI always runs immediately regardless.
-        const accounts = store.find('platform_accounts', (a) => (a.status === 'active' || a.status === 'pending' || (a.platform === 'toyou' && a.status === 'needs_setup'))
-            && !(a.platform === 'toyou' && a.last_error === 'orders_http_403'
-                && a.last_sync_at && Date.now() - new Date(a.last_sync_at).getTime() < 6 * 3600 * 1000)
+        // API-only: only contracted accounts with keys (or explicit mock
+        // mode) are polled. Uncontracted apps never hit the network.
+        const accounts = store.find('platform_accounts', (a) => (a.status === 'active' || a.status === 'pending')
+            && (['keys_received','live'].includes(a.contract_status) || a.api_mode === 'mock' || a.api_config?.mode === 'mock')
+            && !platformSyncPaused(a.platform)
             && !tenantLicenseBlocked(a.brand_id));
         for (const acc of accounts) await syncAccount(acc);
         await weeklyReports();
