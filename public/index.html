@@ -793,16 +793,20 @@ function renderChart(d) {
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="رسم المبيعات حسب التطبيق">${bars}${labels}</svg>`;
 }
 
+function propagationText(status) {
+    if (!status) return '';
+    const ok = Object.entries(status).filter(([, v]) => v && v.ok).map(([p]) => PLATFORM_AR[p] || p);
+    return ok.length ? ` · وصل إلى: ${ok.join('، ')}` : ' · بانتظار تعاقد API';
+}
 function renderOffers(offers) {
     $('offerList').innerHTML = offers.length ? '' : '<div class="mut">لا توجد عروض بعد. أضف أول عرض من الأسفل.</div>';
     for (const o of offers) {
         const div = document.createElement('div');
         div.className = 'row';
-        const pct = o.discount_pct ? ` · خصم ${o.discount_pct}%` : '';
-        div.innerHTML = `<span>${o.title_ar}${pct}${o.demo ? ' <span class="demobadge">تجريبي</span>' : ''}</span>`;
+        div.innerHTML = `<span>${o.title_ar} <span class="price">خصم ${o.discount_pct}%</span><span class="mut">${propagationText(o.platform_status)}</span></span>`;
         const btn = document.createElement('button');
         btn.className = 'small ' + (o.active ? 'off' : 'onb');
-        btn.textContent = o.active ? 'إيقاف العرض' : 'تشغيل العرض';
+        btn.textContent = o.active ? 'إيقاف العرض' : 'تفعيل العرض';
         btn.onclick = async () => {
             await api(`/api/brands/${currentBrand}/offers/${o.id}`, { method: 'PATCH', body: JSON.stringify({ active: !o.active }) });
             selectBrand(currentBrand);

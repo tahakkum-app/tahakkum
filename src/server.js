@@ -484,6 +484,27 @@ function brandInvoices(brandId, fromKey, toKey) {
     };
 }
 
+// Push a Tahakkum command (offer/menu/ops) to every app account of a brand.
+// Returns per-platform results; uncontracted apps report api_not_contracted
+// and make no network call, mock apps record a local success.
+async function propagateToApps(brandId, action, payload) {
+    const results = {};
+    for (const platform of PLATFORMS) {
+        const acc = store.one('platform_accounts', (a) => a.brand_id === brandId && a.platform === platform);
+        if (!acc) { results[platform] = { ok: false, reason: 'api_not_contracted' }; continue; }
+        const connector = await getConnector(platform);
+        const r = await connector.pushAction(acc, {
+            readSecret: async (a) => decryptSecret(a.vault_ref), action, payload,
+        }).catch(() => ({ ok: false, reason: 'connector_exception' }));
+        results[platform] = { ok: !!r.ok, ...(r.mock ? { mock: true } : {}), ...(r.ok ? {} : { reason: r.reason || 'unknown' }), at: new Date().toISOString() };
+        store.insert('sync_jobs', { brand_id: brandId, platform, platform_account_id: acc.id,
+            kind: 'command', type: action + '_push', status: r.ok ? 'done' : 'skipped',
+            error: r.ok ? null : (r.reason || 'unknown'),
+            started_at: new Date().toISOString(), finished_at: new Date().toISOString() });
+    }
+    return results;
+}
+
 const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const user = currentUser(req);
@@ -921,8 +942,10 @@ const server = http.createServer(async (req, res) => {
                 name_ar: String(name_ar), price: Number(price) || 0,
                 available: true, demo: false, source: 'tahakkum',
             });
+            const propagation = await propagateToApps(menuAddMatch[1], 'menu', { item });
+            store.update('menu_items', item.id, { platform_status: propagation });
             await store.flush();
-            return send(res, 200, { item });
+            return send(res, 200, { item: store.one('menu_items', (m) => m.id === item.id), propagation });
         }
 
         const menuMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/menu\/([^/]+)$/);
@@ -932,8 +955,10 @@ const server = http.createServer(async (req, res) => {
             const item = store.one('menu_items', (m) => m.id === menuMatch[2] && m.brand_id === menuMatch[1]);
             if (!item) return send(res, 404, { error: 'not_found' });
             store.update('menu_items', item.id, { available: !!available });
+            const propagation = await propagateToApps(menuMatch[1], 'menu', { item: store.one('menu_items', (m) => m.id === item.id) });
+            store.update('menu_items', item.id, { platform_status: propagation });
             await store.flush();
-            return send(res, 200, { item: store.one('menu_items', (m) => m.id === item.id) });
+            return send(res, 200, { item: store.one('menu_items', (m) => m.id === item.id), propagation });
         }
 
         const offersMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/offers$/);
@@ -942,8 +967,11 @@ const server = http.createServer(async (req, res) => {
             const { title_ar, discount_pct } = await readBody(req);
             if (!title_ar) return send(res, 400, { error: 'title_required' });
             const offer = store.insert('offers', { brand_id: offersMatch[1], title_ar, discount_pct: Number(discount_pct) || 0, active: true, demo: false, source: 'tahakkum' });
+            const propagation = await propagateToApps(offersMatch[1], 'offer', { offer });
+            store.update('offers', offer.id, { platform_status: propagation });
+            store.insert('audit_log', { actor: user.email, action: 'offer_created', brand_id: offersMatch[1], offer_id: offer.id, propagation });
             await store.flush();
-            return send(res, 200, { offer });
+            return send(res, 200, { offer: store.one('offers', (o) => o.id === offer.id), propagation });
         }
         const offerMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/offers\/([^/]+)$/);
         if (offerMatch && req.method === 'PATCH') {
@@ -952,8 +980,10 @@ const server = http.createServer(async (req, res) => {
             const offer = store.one('offers', (o) => o.id === offerMatch[2] && o.brand_id === offerMatch[1]);
             if (!offer) return send(res, 404, { error: 'not_found' });
             store.update('offers', offer.id, { active: !!active });
+            const propagation = await propagateToApps(offerMatch[1], 'offer', { offer: store.one('offers', (o) => o.id === offer.id) });
+            store.update('offers', offer.id, { platform_status: propagation });
             await store.flush();
-            return send(res, 200, { offer: store.one('offers', (o) => o.id === offer.id) });
+            return send(res, 200, { offer: store.one('offers', (o) => o.id === offer.id), propagation });
         }
 
 
@@ -967,8 +997,10 @@ const server = http.createServer(async (req, res) => {
         if (opsMatch && req.method === 'POST') {
             const body = await readBody(req);
             store.update('brands', opsMatch[1], { ops_config: { auto_accept:!!body.auto_accept, branch_open:body.branch_open!==false, menu_sync:body.menu_sync!==false, updated_at:new Date().toISOString() } });
+            const ops = store.one('brands',(b)=>b.id===opsMatch[1]).ops_config;
+            const propagation = await propagateToApps(opsMatch[1], 'ops', { ops });
             await store.flush();
-            return send(res, 200, { ops: store.one('brands',(b)=>b.id===opsMatch[1]).ops_config, note:'saved; sent to apps only via contracted API routes' });
+            return send(res, 200, { ops, propagation });
         }
         const posMatch = url.pathname.match(/^\/api\/brands\/([^/]+)\/pos-config$/);
         if (posMatch && !canAccess(posMatch[1])) return send(res, 403, { error: 'forbidden' });

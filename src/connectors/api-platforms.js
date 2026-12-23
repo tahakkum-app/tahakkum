@@ -183,8 +183,27 @@ export function apiConnector(platform, { fetchImpl = fetch } = {}) {
         return { ok:true, orders };
       } catch (e) { return { ok:false, reason: e.reason || 'api_unreachable', orders: [] }; }
     },
+    // Outbound command propagation: offers, menu items and ops settings
+    // created in Tahakkum are pushed to every contracted app. Mock mode
+    // records success locally with no network call.
+    async pushAction(account, { readSecret, action, payload } = {}) {
+      const cfg = await cfgFor(account, readSecret);
+      const problem = configProblem(platform, cfg);
+      if (problem) return { ok:false, reason: problem };
+      if (cfg.mode === 'mock') return { ok:true, mock:true, action };
+      const paths = { offer:'/offers', menu:'/menu', ops:'/ops' };
+      try {
+        const headers = { 'content-type':'application/json', accept:'application/json', ...(await authHeaders(platform, cfg, fetchImpl)) };
+        const path = (cfg[`${action}_path`] || paths[action] || '/commands').replace('{merchant_id}', encodeURIComponent(cfg.merchant_id));
+        const res = await fetchImpl(cfg.base_url + (path.startsWith('/') ? path : '/' + path),
+          { method:'POST', headers, body: JSON.stringify({ merchant_id: cfg.merchant_id, action, ...payload }) });
+        if (res.status === 401 || res.status === 403) return { ok:false, reason:'api_auth_failed' };
+        if (res.status === 429) return { ok:false, reason:'rate_limited' };
+        if (!res.ok) return { ok:false, reason:`api_http_${res.status}` };
+        return { ok:true, action };
+      } catch (e) { return { ok:false, reason: e.reason || 'api_unreachable' }; }
+    },
     async fetchMenu() { return { ok:false, reason:'api_not_contracted', items:[] }; },
-    async pushMenuUpdate() { return { ok:false, reason:'api_not_contracted' }; },
     async fetchPayouts() { return { ok:false, reason:'api_not_contracted', payouts:[] }; },
     async fetchRatings() { return { ok:false, reason:'api_not_contracted' }; },
   };
