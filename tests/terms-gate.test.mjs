@@ -51,7 +51,7 @@ try {
     const ownerPageRes = await fetch(base + '/owner');
     assert.equal(ownerPageRes.status, 200, 'owner login page loads');
     const ownerPage = await ownerPageRes.text();
-    assert.ok(ownerPage.includes('دخول المالك'), 'owner login label');
+    assert.ok(ownerPage.includes('تسجيل دخول المالك'), 'owner login label');
     assert.ok(ownerPage.includes('id="loginBtn"'), 'owner login form present');
     assert.ok(!ownerPage.includes('id="loginTerms"'), 'no terms box on owner page');
     assert.ok(!ownerPage.includes('id="termsAgree"'), 'no agreement checkbox on owner page');

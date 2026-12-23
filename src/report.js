@@ -210,22 +210,22 @@ async function buildPdf(brand, summary) {
         }
 
         // Title block
-        line('تحكم: التقرير الأسبوعي', { size: 22, color: '#06302b' });
+        line('تحكّم: التقرير الأسبوعي', { size: 22, color: '#06302b' });
         doc.moveDown(0.2);
         line(String(brand.name_ar || brand.name_en || ''), { size: 13, color: '#0a423b' });
         line(`الأسبوع من ${summary.range.start} إلى ${summary.range.end}`, { size: 12, color: '#0a423b' });
-        line(`أنشئ آليا في ${day(new Date().toISOString())}`, { size: 10, color: '#666666' });
+        line(`أُنشئ تلقائيًا في ${day(new Date().toISOString())}`, { size: 10, color: '#666666' });
         doc.moveDown(1);
 
         // Sales table
-        line('ملخص المبيعات حسب التطبيق', { size: 15, color: '#06302b' });
+        line('ملخص المبيعات التفصيل حسب المنصة', { size: 15, color: '#06302b' });
         doc.moveDown(0.4);
         const COLS = [
-            { title: 'التطبيق', w: 130 },
+            { title: 'المنصة', w: 130 },
             { title: 'الطلبات', w: 70 },
-            { title: 'المبيعات ر.س', w: 100 },
-            { title: 'بعد النسبة ر.س', w: 100 },
-            { title: 'ملغي', w: 95 },
+            { title: 'المبيعات (ر.س)', w: 100 },
+            { title: 'بعد خصم العمولة ر.س', w: 100 },
+            { title: 'الطلبات الملغاة', w: 95 },
         ];
         let y = doc.y + 4;
         tableRow(COLS.map((c) => ({ text: c.title, w: c.w, ar: true })), y, { size: 10, color: '#06302b', header: true });
@@ -236,7 +236,7 @@ async function buildPdf(brand, summary) {
             y = doc.y + 6;
         }
         for (const [p, s] of platforms) {
-            const name = (PLATFORM_AR[p] || p) + (s.demo ? ' (تجريبي)' : '');
+            const name = (PLATFORM_AR[p] || p) + (s.demo ? ' (بيانات تجريبية)' : '');
             tableRow([
                 { text: name, w: COLS[0].w, ar: true },
                 { text: s.orders, w: COLS[1].w },
@@ -261,7 +261,7 @@ async function buildPdf(brand, summary) {
             line(`ملاحظة: توجد ${summary.demo.orders} طلبات تجريبية بقيمة ${fmt(summary.demo.gross)} ر.س غير محسوبة في الإجماليات أعلاه.`, { size: 9, color: '#8a5f10' });
         }
         if (t.net === null) {
-            line('الصافي غير محسوب: لم تُدخل نسبة التطبيق بعد في لوحة تحكم.', { size: 9, color: '#666666' });
+            line('لم يُحتسب الصافي: لم تُدخل نسبة عمولة المنصة بعد في لوحة تحكّم.', { size: 9, color: '#666666' });
         } else if (t.net_partial) {
             line('الصافي جزئي: محسوب فقط للتطبيقات التي أُدخلت نسبتها.', { size: 9, color: '#666666' });
         }
@@ -276,7 +276,7 @@ async function buildPdf(brand, summary) {
         }
 
         doc.moveDown(1);
-        line('تحكم: بوابة إدارة تطبيقات التوصيل. تقرير آلي للتاجر.', { size: 9, color: '#666666' });
+        line('تحكّم: منصة إدارة منصات التوصيل. تقرير تلقائي للتاجر.', { size: 9, color: '#666666' });
         doc.end();
     });
 }

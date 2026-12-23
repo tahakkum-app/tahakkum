@@ -40,7 +40,7 @@ try {
   assert.equal(home.status, 200, 'dashboard page');
   assert.equal(home.text.includes('استيراد تقرير'), false, 'no import UI');
   assert.equal(home.text.includes('موقوف حاليًا بقرار المالك'), false, 'no ToYou stopped notice');
-  assert.ok(home.text.includes('إرسال الكل لكل التطبيقات'), 'bulk send-all button');
+  assert.ok(home.text.includes('إرسال الكل إلى جميع المنصات'), 'bulk send-all button');
   assert.ok(home.text.includes('حفظ مسودة'), 'bulk draft button');
   assert.ok(home.text.includes('bulkAddRow'), 'add-row button');
   assert.equal(home.text.includes('id="opsAuto"'), false, 'no manual/auto acceptance selector');

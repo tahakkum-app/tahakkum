@@ -1,33 +1,30 @@
-# Tahakkum architecture — API only
+# Tahakkum Architecture — API-Based Integration
 
-One Arabic dashboard for every delivery app. There is no portal login, no
-browser scraping, and no CSV/Excel report import anywhere in the system.
+Tahakkum is a unified Arabic and English dashboard for delivery-platform operations. It does not use platform-portal sign-in, browser scraping, or CSV/Excel report imports.
 
-## Integration model
-- Each app (HungerStation, Jahez, Keeta, Ninja, The Chefz, ToYou) is an
-  official-API integration with its own partner contract and credentials.
-- Contract states per app: not started → in negotiation → contracted →
-  keys received → live. Uncontracted apps make no network call.
-- Entering complete live API keys promotes the app to "keys received" and
-  starts sync immediately; polling then runs every 10 minutes and shortly
-  after every boot.
-- Mock mode exercises the full pipeline with sample orders and no network.
-- Partner webhooks: `POST /api/webhooks/<platform>` with `x-api-key`
-  matching `<ENV>_WEBHOOK_KEY` or the webhook secret saved with the app's
-  API config. Orders upsert by platform order id and push to the POS.
-- POS/cashier: new API orders push to the restaurant POS; status callbacks
-  arrive at `POST /api/webhooks/pos`.
+## Integration Model
+
+- Each platform (HungerStation, Jahez, Keeta, Ninja, The Chefz, and ToYou) is integrated through its official API under a separate partner contract and credentials.
+- Contract states are: not started, contracting in progress, contracted, credentials received, and live. Platforms without a completed contract do not receive network calls.
+- Entering complete live API credentials marks the platform as “credentials received” and starts synchronization immediately; polling then runs every 10 minutes and shortly after startup.
+- Simulation mode (Mock) exercises the complete workflow with sample orders and no network calls.
+- Partner webhooks are received at `POST /api/webhooks/<platform>` and authenticated with `x-api-key`, matched against `<ENV>_WEBHOOK_KEY` or the webhook secret saved with the platform configuration. Orders are upserted by platform order ID and forwarded to the point-of-sale system.
+- New API orders are sent to the restaurant point-of-sale system; status callbacks are received at `POST /api/webhooks/pos`.
+- Live integration requires each platform’s contract, credentials, confirmed API paths, and test environment. Simulation data is never presented as live platform data.
 
 ## Layout
-- `src/server.js` — HTTP API + static dashboard host.
-- `src/connectors/api-platforms.js` — per-app API config, auth, polling fetch.
-- `src/scheduler.js` — 10-minute polling, sync jobs, weekly reports.
-- `src/pos.js` — POS push + status handling.
-- `src/cleanup-old-links.js` — boot purge of any legacy linking/import data.
-- `src/store.js` — libsql (SQLite/Turso) persistence, in-memory API.
-- `src/vault.js` — AES-256-GCM secret encryption, password hashing.
-- `public/index.html` — Arabic RTL dashboard (English toggle).
+
+- `src/server.js` — HTTP API and static dashboard host.
+- `src/connectors/api-platforms.js` — per-platform API configuration, authentication, and polling.
+- `src/scheduler.js` — 10-minute polling, synchronization jobs, and weekly reports.
+- `src/pos.js` — point-of-sale order forwarding and status handling.
+- `src/cleanup-old-links.js` — startup removal of legacy linking and import data.
+- `src/store.js` — libsql (SQLite/Turso) persistence with an in-memory API.
+- `src/vault.js` — AES-256-GCM secret encryption and password hashing.
+- `public/index.html` — responsive Arabic RTL and English LTR dashboard with a persisted language preference.
 
 ## Security
-- API keys/secrets are encrypted at rest and never returned by the API.
-- HTTPS only in production; webhook keys compared in constant time.
+
+- API keys and secrets are encrypted at rest and are never returned by the API.
+- HTTPS is required in production, and webhook keys are compared in constant time.
+- Owner and merchant roles are separated and enforced by the server.
