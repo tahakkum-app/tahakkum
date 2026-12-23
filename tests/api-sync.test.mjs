@@ -11,7 +11,7 @@ const APPS = ['hungerstation', 'jahez', 'keeta', 'ninja', 'chefz', 'toyou'];
 
 // Polling tick: mock accounts for all six apps sync with no network.
 {
-  const data = { brands: [{ id: 'b1', tenant_id: null }], platform_accounts: [], orders: [], sync_jobs: [], users: [], licenses: [] };
+  const data = { brands: [{ id: 'b1', tenant_id: 'm1' }], platform_accounts: [], orders: [], sync_jobs: [], users: [{ id: 'm1', role: 'merchant' }], licenses: [{ id: 'lic1', tenant_id: 'm1', status: 'active', expires_at: null }] };
   let n = 0;
   const store = {
     data,

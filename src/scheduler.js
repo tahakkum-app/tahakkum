@@ -81,9 +81,10 @@ export function startScheduler(store, log = console.log) {
         const brand = store.one('brands', (b) => b.id === brandId);
         if (!brand) return true;
         const tenant = store.one('users', (u) => u.id === brand.tenant_id);
-        if (!tenant || tenant.role !== 'merchant') return false;
+        if (!tenant || tenant.role !== 'merchant') return true;
         const lic = store.one('licenses', (l) => l.tenant_id === tenant.id);
-        return !!lic && (lic.status === 'suspended' || (lic.expires_at && new Date(lic.expires_at) <= new Date()));
+        if (!lic) return true;
+        return lic.status === 'suspended' || (lic.expires_at && new Date(lic.expires_at) <= new Date());
     }
 
     let ticking = false;

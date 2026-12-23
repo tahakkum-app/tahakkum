@@ -214,7 +214,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid #00a99d33;border-color
         <div><label>اسم المطعم</label><input id="clRestaurant"></div>
         <div><label>اسم المسؤول</label><input id="clContact"></div>
         <div><label>بريد الدخول</label><input id="clEmail" autocomplete="off"></div>
-        <div><label>كلمة مرور أولية (اختياري)</label><input id="clPassword" autocomplete="new-password"></div>
+        <div><label>كلمة مرور أولية (اختياري — 8 على الأقل)</label><input id="clPassword" autocomplete="new-password" placeholder="8 أحرف أو أرقام على الأقل، أو اتركها فاضية للتوليد"></div>
         <div><label>مدة الترخيص</label><select id="clDays"><option value="30">شهر</option><option value="90">3 شهور</option><option value="180">6 شهور</option><option value="365" selected>سنة</option><option value="730">سنتين</option></select></div>
         <div><label>عدد البراندات/الفروع المسموح</label><input id="clMaxBrands" type="number" min="1" max="100" value="1"></div>
         <div class="wide"><label>ملاحظات</label><textarea id="clNotes" rows="2"></textarea></div>
@@ -1179,11 +1179,23 @@ $('clCreate').onclick = async () => {
         license_days: Number($('clDays').value), max_brands: Number($('clMaxBrands').value) || 1,
         notes: $('clNotes').value.trim(),
     };
-    if (!body.restaurant_name || !body.email) { $('clErr').textContent = 'اسم المطعم وبريد الدخول مطلوبان.'; $('clErr').classList.remove('hidden'); return; }
+    const showErr = (msg) => { $('clErr').textContent = msg; $('clErr').classList.remove('hidden'); };
+    if (!body.restaurant_name) { showErr('اكتب اسم المطعم.'); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)) { showErr('اكتب بريد دخول صحيح للعميل.'); return; }
+    if (body.password && body.password.length < 8) { showErr('كلمة المرور الأولية لازم تكون 8 أحرف أو أرقام على الأقل، أو اتركها فاضية وسيتم توليدها تلقائيًا.'); return; }
+    if (!Number.isInteger(body.max_brands) || body.max_brands < 1 || body.max_brands > 100) { showErr('عدد البراندات/الفروع لازم يكون من 1 إلى 100.'); return; }
     const r = await api('/api/admin/merchants', { method: 'POST', body: JSON.stringify(body) });
     if (!r.merchant) {
-        $('clErr').textContent = r.error === 'email_exists' ? 'هذا البريد مستخدم من قبل.' : 'تعذر إنشاء العميل. راجع البيانات.';
-        $('clErr').classList.remove('hidden'); return;
+        const messages = {
+            restaurant_name_required: 'اكتب اسم المطعم.',
+            valid_email_required: 'اكتب بريد دخول صحيح للعميل.',
+            email_exists: 'هذا البريد مستخدم من قبل. استخدم بريدًا آخر للعميل.',
+            password_min8_required: 'كلمة المرور الأولية لازم تكون 8 أحرف أو أرقام على الأقل، أو اتركها فاضية وسيتم توليدها تلقائيًا.',
+            bad_license_days: 'اختر مدة ترخيص صحيحة.',
+            bad_max_brands: 'عدد البراندات/الفروع لازم يكون من 1 إلى 100.',
+        };
+        showErr(r.message_ar || messages[r.error] || 'تعذر إنشاء العميل. راجع البيانات وحاول مرة أخرى.');
+        return;
     }
     if (r.generated_password) showClientResult(r.merchant.email, r.generated_password);
     else { const box = $('clResult'); box.classList.remove('hidden'); box.textContent = `تم إنشاء العميل ${r.merchant.email} بالترخيص.`; }
