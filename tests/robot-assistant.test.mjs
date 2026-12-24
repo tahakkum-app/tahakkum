@@ -59,10 +59,17 @@ for (const [q, topic, lang] of cases) {
   assert.ok(Array.isArray(r.follow), `follow-ups for: ${q}`);
 }
 
-// Overview must be detailed, not fallback.
+// Overview must be a persuasive merchant sales explanation, not fallback.
 const ov = robot.answer('اشرحلي كل تفاصيل تحكم');
 assert.equal(ov.topic, 'overview');
-assert.ok(ov.text.length > 800 && ov.text.includes('الطلبات') && ov.text.includes('الربط API') && ov.text.includes('السعر'), 'detailed overview');
+for (const phrase of ['يوفّر عليك وقت', 'طلبات أسرع', 'منيو واحد', 'عروض ومخزون', 'ربحك واضح', 'فواتير وتقارير', 'العمولات', 'علاماتك كلها', 'POS', 'رسمي عبر API', 'بعد التعاقد', 'تواصل مع إدارة تحكّم']) {
+  assert.ok(ov.text.includes(phrase), `sales overview includes: ${phrase}`);
+}
+assert.ok(ov.text.length > 1200, 'detailed sales overview');
+const ovEn = robot.answer('Explain Tahakkum in full details');
+for (const phrase of ['saves you time', 'Invoices and reports', 'Profit you can actually see', 'officially through its API', 'after contracting']) {
+  assert.ok(ovEn.text.includes(phrase), `English sales overview includes: ${phrase}`);
+}
 // Pricing must never invent a figure.
 assert.ok(robot.answer('بكام؟').text.includes('لسه ما اتعلنش'), 'pricing unknown in Arabic');
 assert.ok(robot.answer('how much?').text.includes('not been officially announced'), 'pricing unknown in English');
