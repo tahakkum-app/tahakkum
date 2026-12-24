@@ -827,7 +827,9 @@ const server = http.createServer(async (req, res) => {
                 let html = fs.readFileSync(file, 'utf8');
                 if (ownerPage) html = html.replace(/<!--login-terms-start-->[\s\S]*?<!--login-terms-end-->/, '').replace(/<!--merchant-brief-start-->[\s\S]*?<!--merchant-brief-end-->/, '');
                 html = html.split('__TAHAKKUM_BUILD__').join(BUILD_VERSION);
-                return send(res, 200, html, { 'content-type': 'text/html; charset=utf-8' });
+                const type = file.endsWith('.js') ? 'text/javascript; charset=utf-8'
+                    : file.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/html; charset=utf-8';
+                return send(res, 200, html, { 'content-type': type });
             }
             return send(res, 404, { error: 'not_found' });
         }
