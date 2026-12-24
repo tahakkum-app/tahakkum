@@ -1,23 +1,36 @@
-// Tahakkum store: libsql (SQLite) persistence.
-// Local development uses a file DB (file:...). Hosted deployments use Turso
-// (set TURSO_URL and TURSO_TOKEN), which is free, cardless and persistent.
+// Tahakkum store persistence.
+// Production: Neon Postgres when DATABASE_URL is set (persistent, survives
+// redeploys/restarts). Fallback: libsql file DB locally, or Turso when
+// TURSO_URL/TURSO_TOKEN are set. No credentials live in code.
 // The class keeps a synchronous in-memory API so the rest of the app does not
 // change; mutations are persisted in order on a write queue, and callers that
 // need durability before responding await store.flush().
 import fs from 'node:fs';
 import path from 'node:path';
 import { createClient } from '@libsql/client';
+import pg from 'pg';
 import crypto from 'node:crypto';
 
 const COLLECTIONS = ['users', 'brands', 'platform_accounts', 'orders', 'order_items', 'menu_items', 'offers', 'payouts', 'ratings', 'sessions', 'sync_jobs', 'audit_log', 'reports', 'licenses', 'password_resets'];
 
 export class Store {
-    constructor(dir) {
+    constructor(dir, opts = {}) {
         this.dir = dir;
         this.data = Object.fromEntries(COLLECTIONS.map((c) => [c, []]));
         fs.mkdirSync(dir, { recursive: true });
-        const url = process.env.TURSO_URL || `file:${path.join(dir, 'tahakkum.db')}`;
-        this.db = createClient({ url, authToken: process.env.TURSO_TOKEN });
+        const databaseUrl = opts.databaseUrl ?? process.env.DATABASE_URL;
+        this.backend = databaseUrl ? 'postgres' : 'libsql';
+        if (this.backend === 'postgres') {
+            const needsSsl = /sslmode=(require|verify-ca|verify-full)/.test(databaseUrl) || /\.neon\.tech\b/.test(databaseUrl);
+            this.pool = opts.pgPool || new pg.Pool({
+                connectionString: databaseUrl,
+                ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
+                max: 5,
+            });
+        } else {
+            const url = process.env.TURSO_URL || `file:${path.join(dir, 'tahakkum.db')}`;
+            this.db = createClient({ url, authToken: process.env.TURSO_TOKEN });
+        }
         this.queue = Promise.resolve();
     }
 
@@ -33,8 +46,13 @@ export class Store {
         let rs;
         for (let attempt = 1; ; attempt++) {
             try {
-                await bounded('create', () => this.db.execute('CREATE TABLE IF NOT EXISTS entities (collection TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (collection, id))'));
-                rs = await bounded('load', () => this.db.execute('SELECT collection, data FROM entities'));
+                if (this.backend === 'postgres') {
+                    await bounded('create', () => this.pool.query('CREATE TABLE IF NOT EXISTS entities (collection TEXT NOT NULL, id TEXT NOT NULL, data JSONB NOT NULL, PRIMARY KEY (collection, id))'));
+                    rs = await bounded('load', () => this.pool.query('SELECT collection, data FROM entities'));
+                } else {
+                    await bounded('create', () => this.db.execute('CREATE TABLE IF NOT EXISTS entities (collection TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (collection, id))'));
+                    rs = await bounded('load', () => this.db.execute('SELECT collection, data FROM entities'));
+                }
                 break;
             } catch (e) {
                 console.error(`[store] init attempt ${attempt} failed: ${e.message || e}`);
@@ -43,7 +61,7 @@ export class Store {
             }
         }
         for (const row of rs.rows) {
-            if (this.data[row.collection]) this.data[row.collection].push(JSON.parse(row.data));
+            if (this.data[row.collection]) this.data[row.collection].push(typeof row.data === 'string' ? JSON.parse(row.data) : row.data);
         }
     }
 
@@ -66,11 +84,24 @@ export class Store {
             this._scheduled = false;
             const items = [...this.pending.values()];
             this.pending.clear();
-            for (let i = 0; i < items.length; i += 100) {
-                const stmts = items.slice(i, i + 100).map((it) => it.row
-                    ? { sql: 'INSERT INTO entities (collection, id, data) VALUES (?, ?, ?) ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data', args: [it.col, it.id, JSON.stringify(it.row)] }
-                    : { sql: 'DELETE FROM entities WHERE collection = ? AND id = ?', args: [it.col, it.id] });
-                await this.db.batch(stmts, 'write');
+            if (this.backend === 'postgres') {
+                const client = await this.pool.connect();
+                try {
+                    await client.query('BEGIN');
+                    for (const it of items) {
+                        if (it.row) await client.query('INSERT INTO entities (collection, id, data) VALUES ($1, $2, $3::jsonb) ON CONFLICT (collection, id) DO UPDATE SET data = EXCLUDED.data', [it.col, it.id, JSON.stringify(it.row)]);
+                        else await client.query('DELETE FROM entities WHERE collection = $1 AND id = $2', [it.col, it.id]);
+                    }
+                    await client.query('COMMIT');
+                } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; }
+                finally { client.release(); }
+            } else {
+                for (let i = 0; i < items.length; i += 100) {
+                    const stmts = items.slice(i, i + 100).map((it) => it.row
+                        ? { sql: 'INSERT INTO entities (collection, id, data) VALUES (?, ?, ?) ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data', args: [it.col, it.id, JSON.stringify(it.row)] }
+                        : { sql: 'DELETE FROM entities WHERE collection = ? AND id = ?', args: [it.col, it.id] });
+                    await this.db.batch(stmts, 'write');
+                }
             }
         });
     }
