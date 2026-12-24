@@ -5,6 +5,10 @@
   'use strict';
 
   var KB = [
+    { id: 'overview', keys: ['اشرحلي كل تفاصيل تحكم','اشرح لي كل تفاصيل تحكم','كل تفاصيل تحكم','تفاصيل تحكم','اشرح تحكم','اشرحلي تحكم','عرفني بتحكم','كل حاجه عن تحكم','كل شيء عن تحكم','شرح كامل','شرح تحكم','تفاصيل النظام','explain tahakkum','full details','all details','tell me everything','overview'],
+      ar: 'تمام، دي الصورة الكاملة عن تحكّم:\n\n• الفكرة: منصة واحدة بتجمع تطبيقات التوصيل الستة — هنقرستيشن، جاهز، تويو، كيتا، نينجا، وذا شيفز — في واجهة واحدة بدل بوابة كل تطبيق.\n• الطلبات: بتوصل من التطبيقات المرتبطة وبتتقبل تلقائيًا دائمًا، مع تنبيهات للطلب الجديد والملغي لكل تطبيق.\n• قائمة الطعام: تضيف منتج أو منتجات كتير مرة واحدة أو تلصق من Excel، وبتتبعت للتطبيقات الستة مع حالة وصول كل تطبيق، والمنتج يفضل مسودة لحد تأكيد الكل. إيقاف صنف (86) من قائمة منسدلة فيها أصنافك بالظبط.\n• العروض والمخزون: العروض بتتعمل مرة واحدة وتتنشر على التطبيقات المرتبطة، والمخزون بيخصم مع الطلبات وينبّه قبل النفاد ويوقف الصنف عند صفر ويرجّع الكمية عند الإلغاء.\n• العلامات والمقارنة: أي عدد من العلامات التجارية، تنقّل بينها من الأعلى، وقارن اللي تعلّم عليهم بس في الطلبات والمبيعات والصافي ومتوسط الطلب ونسبة الإلغاء.\n• العمولات والفواتير: نسبة عمولة لكل تطبيق، وحساب موحّد للعمولة وصافي المبيعات في المتابعة والفواتير والتقارير، مع محاكي عمولة وضريبة اختيارية على العمولة.\n• نقطة البيع POS: الطلب المقبول بيتبعت للكاشير وترجع حالته، والتفعيل الرسمي محتاج تعاقد ومستندات شركة الكاشير.\n• الربط API: رسمي لكل تطبيق بعد التعاقد واستلام API Key وSecret ومعرّفات التاجر/السلسلة/الفرع والمستندات والمسارات والـ Webhook وبيئة الاختبار؛ المزامنة فورية ثم كل 10 دقائق، وبيانات بوابة التطبيق لوحدها مش كفاية.\n• الحساب والترخيص: مفيش تسجيل ذاتي، الإدارة بتنشئ الحساب والترخيص باسم المطعم، والعميل يوافق على الشروط قبل الفتح، والحساب جلسة واحدة وممنوع مشاركته أو إعادة بيعه، والمنتهي أو الموقوف بيتمنع لحد التجديد.\n• السعر: لسه ما اتعلنش رسميًا، فتواصل مع إدارة تحكّم لمعرفة السعر ومدة الترخيص.\n\nتحب أشرحلك جزء معين أكتر، زي الربط أو المنيو أو العمولات؟',
+      en: 'Here is the full picture of Tahakkum:\n\n• Idea: one platform bringing the six delivery apps — HungerStation, Jahez, ToYou, Keeta, Ninja, and The Chefz — into a single interface instead of every portal.\n• Orders: arrive from connected platforms and are always auto-accepted, with per-platform new/cancelled alerts.\n• Menu: add one or many products, or paste from Excel; pushed to all six platforms with per-platform status, staying draft until all confirm. Deactivate an item (86) from a dropdown of exactly your items.\n• Offers and inventory: offers are created once and published to connected platforms; inventory deducts with orders, warns before running out, deactivates at zero, and restores on cancellation.\n• Brands and comparison: any number of brands, switch at the top, and compare only the ticked brands on orders, sales, net, average order, and cancellation rate.\n• Commissions and invoices: per-platform commission with consistent commission/net calculations across dashboard, invoices, and reports, plus a simulator and optional VAT on commission.\n• POS: accepted orders are pushed to the cashier and status returns; official activation needs POS provider contract and documentation.\n• API integration: official per platform after contracting and receiving API Key/Secret, merchant/chain/branch IDs, documentation, endpoints, webhook, and test environment; sync is immediate then every 10 minutes, and portal credentials alone are not enough.\n• Account and licence: no self-signup, administration creates the account and licence in the restaurant name, clients agree to terms before opening, one active session, no sharing or resale, and expired/suspended licences are blocked until renewed.\n• Pricing: not officially announced yet; contact Tahakkum administration for price and licence term.\n\nWant me to explain any part in more detail, like integration, menu, or commissions?',
+      follow: ['api','menu','commissions'] },
     { id: 'what', keys: ['ما هو تحكم','ايه تحكم','إيه تحكم','what is tahakkum','about tahakkum','عن تحكم','نبذه','نبذة','يعني ايه تحكم'],
       ar: 'أهلًا بيك! تحكّم منصة واحدة بتجمع تطبيقات التوصيل الستة — هنقرستيشن، جاهز، تويو، كيتا، نينجا، وذا شيفز — في واجهة واحدة، فتدير الطلبات وقائمة الطعام والعروض والمخزون والتقارير من مكان واحد بدل ما تفتح بوابة كل تطبيق لوحدها.',
       en: 'Hi there! Tahakkum brings all six delivery platforms — HungerStation, Jahez, ToYou, Keeta, Ninja, and The Chefz — into one interface, so you manage orders, menu, offers, inventory, and reports from a single place instead of opening every portal separately.',
@@ -77,6 +81,62 @@
       ar: 'تحكّم بيشتغل من متصفح الموبايل أو الكمبيوتر بنفس الرابط، والواجهة متظبطة للشاشات الصغيرة، ومتاحة بالعربي والإنجليزي من زر اللغة.',
       en: 'Tahakkum runs in your phone or computer browser at the same link, the interface is optimized for small screens, and it is available in Arabic and English from the language button.',
       follow: ['features','login'] },
+    { id: "onboarding", keys: ["ابدا ازاي", "أبدأ إزاي", "ابدأ منين", "خطوات البدء", "التشغيل", "onboarding", "get started", "how to start", "اول مره", "أول مرة", "تجهيز المطعم"],
+      ar: "من وجهة نظرك كتاجر، البداية خطوة خطوة:\n1) إدارة تحكّم تنشئ حسابك وترخيصك باسم المطعم.\n2) تدخل من نفس رابط تحكّم وتوافق على الشروط.\n3) تضيف علامتك التجارية وفروعك.\n4) تدخل قائمة الطعام: منتج منتج، أو دفعة واحدة، أو لصق من Excel، مع الأسعار والصور والوصف والكميات لو هتستخدم المخزون.\n5) تتعاقد مع كل تطبيق توصيل وتستلم مفاتيح API والمستندات، وتدخلها في إعدادات كل تطبيق.\n6) تراجع حالة كل تطبيق: وصل ولا بانتظار التعاقد، وتظبط العمولات والعروض والتنبيهات.\n7) لو عندك كاشير POS، تربطه بعد تعاقد ومستندات شركته.\nبعدها التشغيل اليومي من مكان واحد.",
+      en: "As a merchant, getting started step by step:\n1) Tahakkum administration creates your account and licence in the restaurant name.\n2) Sign in at the same Tahakkum link and agree to the terms.\n3) Add your brand and branches.\n4) Enter your menu one by one, in bulk, or pasted from Excel, with prices, photos, descriptions, and quantities if using inventory.\n5) Contract with each delivery platform, receive API keys and documents, and enter them in each platform settings.\n6) Check each platform status, then set commissions, offers, and alerts.\n7) If you have a POS, connect it after its provider contract and documentation.\nThen daily operation runs from one place.",
+      follow: ["api", "menu", "licensing"] },
+    { id: "daily", keys: ["الاستخدام اليومي", "كل يوم", "يوميا", "يوميًا", "daily use", "routine", "اشغل المطعم", "تشغيل يومي", "اعمل ايه كل يوم"],
+      ar: "يومك كتاجر على تحكّم ببساطة: تفتح مركز العمليات تشوف طلبات اليوم والمبيعات ونسبة الإلغاء والتنبيهات، ومركز الإجراءات يقولك إيه محتاج تدخلك. الطلبات بتتقبل تلقائيًا وتروح للكاشير لو مربوط. لو صنف خلص تعمله 86 من القائمة المنسدلة، ولو قرب يخلص المخزون ينبّهك. تعدّل سعر أو عرض مرة واحدة ويتنشر للتطبيقات المرتبطة، وفي آخر اليوم تراجع العمولات والصافي والفواتير وتقارن علاماتك لو عندك أكتر من علامة.",
+      en: "Your merchant day in Tahakkum: open the operations center for today's orders, sales, cancellation rate, and alerts; the action center shows what needs you. Orders auto-accept and go to POS if connected. Deactivate a finished item with 86, and inventory warns before items run out. Change a price or offer once and it publishes to connected platforms; at day end review commissions, net, invoices, and brand comparison.",
+      follow: ["orders", "inventory", "commissions"] },
+    { id: "whofor", keys: ["لمين", "ينفع لمين", "مناسب لمين", "who is it for", "مطعم صغير", "سلسلة", "فروع", "branch", "branches", "فرع"],
+      ar: "تحكّم مناسب لأي مطعم بيبيع على تطبيقات التوصيل: مطعم واحد أو سلسلة، علامة واحدة أو علامات كتير وفروع متعددة. كل علامة ليها بياناتها وتطبيقاتها ومنيوها، وتقدر تقارن بينهم. الشرط الأساسي للربط الفعلي إنك تتعاقد مع كل تطبيق وتستلم مفاتيحه الرسمية.",
+      en: "Tahakkum fits any restaurant selling on delivery platforms: single restaurant or chain, one brand or many brands and branches. Each brand has its own data, platforms, and menu, and you can compare them. Real integration requires contracting with each platform and receiving its official keys.",
+      follow: ["brands", "onboarding", "api"] },
+    { id: "benefits", keys: ["فايدة", "فائدة", "ليه استخدم", "لماذا", "benefit", "why tahakkum", "يوفر", "توفير وقت", "مشكلة البوابات"],
+      ar: "الفايدة العملية ليك كتاجر: بدل ما تفتح 6 بوابات وتعيد إدخال المنيو والعروض في كل واحدة وتتابع الطلبات من أماكن مختلفة، كل ده من واجهة واحدة. قبول تلقائي يقلل التأخير، 86 ومخزون يقللوا طلبات أصناف مش موجودة، وعمولات وصافي وفواتير موحّدة تخليك تعرف كل تطبيق بيكسبك كام فعلًا وتقارن علاماتك.",
+      en: "The practical merchant benefit: instead of opening six portals and re-entering menu and offers in each, everything is in one interface. Auto-acceptance reduces delay, 86 and inventory reduce unavailable-item orders, and unified commissions, net, and invoices show what each platform really earns you, with brand comparison.",
+      follow: ["features", "commissions", "daily"] },
+    { id: "actioncenter", keys: ["مركز الاجراءات", "مركز الإجراءات", "ايه محتاج تدخلي", "تنبيهات", "alerts", "action center", "مشاكل اليوم"],
+      ar: "مركز الإجراءات في النظرة العامة بيجمع اللي محتاج تدخلك: تطبيق لسه ما اتعاقدش، مزامنة واقفة أو فيها خطأ، مبيعات من غير نسبة عمولة، منتجات مسودة، منيو فاضي، مخزون قليل أو خلص، إلغاء عالي النهاردة، مفيش عرض نشط، أو فشل إرسال للكاشير مع زر إعادة إرسال. يعني تبدأ يومك من أهم حاجة بدل ما تدور.",
+      en: "The action center collects what needs you: uncontracted platform, stopped/error sync, sales without commission rate, draft products, empty menu, low/out inventory, high cancellation today, no active offer, or POS push failures with resend. Start your day from the most important item.",
+      follow: ["daily", "sync", "support"] },
+    { id: "reports", keys: ["تصدير", "csv", "اكسل", "excel", "تقرير", "تقارير", "export", "download report", "تحميل"],
+      ar: "تقدر تراجع المبيعات والطلبات والعمولات والصافي والفواتير من تحكّم، ومقارنة العلامات بتتصدّر CSV للعلامات اللي تعلّم عليها بس. الأرقام موحّدة بين المتابعة والفواتير والتقارير عشان ما تلاقيش رقم هنا ورقم تاني هناك. الطلبات المكتملة بس هي اللي بتتحسب مبيعات، والملغاة بتتحسب إلغاء.",
+      en: "Review sales, orders, commissions, net, and invoices in Tahakkum; brand comparison exports CSV for ticked brands only. Numbers are consistent across dashboard, invoices, and reports. Only completed orders count as sales; cancelled ones count as cancellations.",
+      follow: ["commissions", "brands"] },
+    { id: "hours", keys: ["ساعات العمل", "مواعيد", "فتح وقفل", "اغلاق الفرع", "إغلاق", "hours", "open close", "متاح", "توافر"],
+      ar: "من العمليات تقدر تتحكم في فتح وقفل الفرع وساعات العمل وتوافر قائمة الطعام، وبتتنشر للتطبيقات المرتبطة لما مساراتها الرسمية تكون مؤكدة في التعاقد. الحقول اللي التطبيق ما بيوفّرهاش قبل التعاقد بتظهر بانتظار بيانات API، ومفيش أرقام تقديرية.",
+      en: "From operations you control branch open/close, working hours, and menu availability, published to connected platforms when their official endpoints are confirmed in the contract. Fields a platform does not provide before contracting show as awaiting API data, with no estimated numbers.",
+      follow: ["menu", "api", "daily"] },
+    { id: "ratings", keys: ["تقييم", "تقييمات", "rating", "reviews", "عملاء", "زبائن", "حملات", "campaign"],
+      ar: "مركز العمليات يعرض التقييم لما التطبيق يوفّره عبر API، وكمان الحملات والعروض ومطابقة التحويلات والأصناف الأكثر مبيعًا ومتوسط قيمة السلة. لو التطبيق لسه ما اتربطش رسميًا، الحقول دي بتظهر بانتظار بيانات API بدل أرقام وهمية.",
+      en: "The operations center shows ratings when the platform provides them via API, plus campaigns, offers, payout reconciliation, best sellers, and average basket. Before official integration, these fields show as awaiting API data instead of invented numbers.",
+      follow: ["commissions", "offers", "api"] },
+    { id: "security", keys: ["امان", "أمان", "خصوصية", "بياناتي", "security", "privacy", "حماية", "تسريب", "مفاتيحي"],
+      ar: "بياناتك ومفاتيح الربط بتاعتك إنت: مفاتيح API السرية ما بتظهرش في الواجهة بعد حفظها، والحساب جلسة واحدة بس فدخول جديد يخرج القديم، والترخيص المنتهي أو الموقوف بيمنع الدخول والمزامنة. ما تشاركش كلمة مرورك أو مفاتيحك مع أي حد، وإدارة تحكّم مش هتطلبها منك في رسالة.",
+      en: "Your data and integration keys are yours: secret API keys are not shown in the interface after saving, the account allows one active session so a new sign-in ends the old, and expired/suspended licences block access and sync. Never share your password or keys; Tahakkum administration will not ask for them in a message.",
+      follow: ["terms", "password", "licensing"] },
+    { id: "requirements", keys: ["محتاج ايه", "متطلبات", "requirements", "شروط الربط", "اوراق", "أوراق", "سجل تجاري", "عقد"],
+      ar: "اللي محتاجه كتاجر: حساب وترخيص من إدارة تحكّم، تعاقد مع كل تطبيق توصيل عاوز تربطه، مفاتيح API ومعرّفات التاجر أو السلسلة أو الفرع ومستندات المسارات والـ Webhook وبيئة اختبار من كل تطبيق، ولو هتربط كاشير يبقى تعاقد ومستندات من شركة POS. من غير التعاقد والمفاتيح الربط الفعلي ما بيبدأش، لكن تقدر تجهز المنيو والعلامات.",
+      en: "What you need as a merchant: account and licence from Tahakkum administration, a contract with each delivery platform you connect, API keys, merchant/chain/branch IDs, endpoint documents, webhook and test environment from each platform, and POS provider contract/documents if connecting a cashier. Without contracts and keys real integration does not start, but you can prepare menu and brands.",
+      follow: ["onboarding", "api", "pos"] },
+    { id: "trial", keys: ["تجربة", "تجريبي", "demo", "trial", "mock", "محاكاة", "اجرب"],
+      ar: "تقدر تجهز حسابك ومنيوك وعلاماتك وتشوف الواجهة، وفيه وضع محاكاة Mock للتجربة بس، وده مش ربط حقيقي ولا طلبات حقيقية. الربط الفعلي بيبدأ بس بعد تعاقد كل تطبيق واستلام مفاتيحه ومساراته المؤكدة.",
+      en: "You can prepare your account, menu, and brands and see the interface; Mock mode is simulation only, not real integration or real orders. Real integration starts only after each platform contract, keys, and confirmed endpoints.",
+      follow: ["onboarding", "api", "pricing"] },
+    { id: "troubleshoot", keys: ["مش شغال", "لا يعمل", "خطأ", "error", "طلب ما وصلش", "منيو ما وصلش", "منتج ما ظهرش", "مش بيظهر", "واقف", "تعطل"],
+      ar: "خلينا نمشيها بالترتيب: لو الدخول رافض، اتأكد من اسم المستخدم وكلمة المرور وإن ترخيصك ساري. لو منتج ما وصلش لتطبيق، شوف حالته: مسودة أو بانتظار التعاقد يعني التطبيق لسه ما أكدش أو ما اتعاقدش. لو طلب ما وصلش، راجع حالة تعاقد التطبيق والمفاتيح والمزامنة في مركز الإجراءات. لو أرقام العمولة مختلفة، اتأكد إن نسبة كل تطبيق مدخلة صح. ولو المشكلة فضلت، تواصل مع إدارة تحكّم باسم المطعم ووصف دقيق ولقطة شاشة.",
+      en: "Troubleshoot in order: if sign-in fails, check username, password, and licence validity. If a product did not reach a platform, check its status: draft or awaiting contract means not confirmed/contracted yet. If an order is missing, check platform contract, keys, and sync in the action center. If commission numbers look off, verify each platform rate. If it persists, contact administration with restaurant name, exact description, and a screenshot.",
+      follow: ["support", "sync", "login"] },
+    { id: "cancel", keys: ["الغاء الاشتراك", "إلغاء الاشتراك", "انهاء", "cancel subscription", "تجديد", "renew", "انتهاء الترخيص"],
+      ar: "الترخيص ليه مدة، ولو انتهى أو اتوقف الدخول والمزامنة بيتمنعوا لحد التجديد. التجديد أو الإنهاء بيتم مع إدارة تحكّم مباشرة، وهي اللي تقدر تأكد لك المدة والسعر لأن السعر لسه ما اتعلنش رسميًا هنا.",
+      en: "The licence has a term; if it expires or is suspended, access and sync pause until renewal. Renewal or termination is handled directly with Tahakkum administration, who can confirm term and price since pricing is not officially announced here.",
+      follow: ["licensing", "pricing", "support"] },
+    { id: "language", keys: ["لغة", "عربي", "انجليزي", "إنجليزي", "language", "english", "arabic", "ترجمة"],
+      ar: "تحكّم متاح بالعربي والإنجليزي من زر اللغة، والواجهة بتتقلب اتجاهها RTL وLTR واختيارك بيتحفظ. وأنا كمان أرد عليك بنفس لغة سؤالك.",
+      en: "Tahakkum is available in Arabic and English from the language button, direction switches RTL/LTR and your choice is saved. I also reply in your question language.",
+      follow: ["mobile", "features"] },
     { id: 'support', keys: ['دعم','الدعم','تواصل','مساعدة','مساعده','support','contact','help','مشكلة','مشكله','عطل'],
       ar: 'أنا أقدر أجاوبك عن كل ما يخص تحكّم هنا، لكن لو مشكلتك محتاجة تدخل بشري — زي تجديد ترخيص أو رابط استعادة كلمة مرور أو ربط تطبيق — تواصل مع إدارة تحكّم واشرح لها اسم المطعم والمشكلة بالظبط، وهي هتتابع معاك.',
       en: 'I can answer Tahakkum questions here, but if your issue needs a human — licence renewal, a password reset link, or platform integration — contact the Tahakkum administration with your restaurant name and the exact problem, and they will follow up.',
@@ -103,6 +163,22 @@
     login: { ar: 'مش عارف أدخل', en: 'I cannot sign in' },
     terms: { ar: 'إيه شروط الاستخدام؟', en: 'What are the terms of use?' },
     sync: { ar: 'المزامنة بتشتغل إزاي؟', en: 'How does sync work?' },
+    onboarding: { ar: 'أبدأ إزاي خطوة خطوة؟', en: 'How do I start step by step?' },
+    daily: { ar: 'استخدمه كل يوم إزاي؟', en: 'How do I use it daily?' },
+    troubleshoot: { ar: 'عندي مشكلة، أعمل إيه؟', en: 'I have a problem, what do I do?' },
+    overview: { ar: 'اشرحلي كل تفاصيل تحكم', en: 'Explain Tahakkum in full details' },
+    whofor: { ar: 'تحكم ينفع لمين؟', en: 'Who is Tahakkum for?' },
+    benefits: { ar: 'إيه فايدته ليا كتاجر؟', en: 'What is the merchant benefit?' },
+    actioncenter: { ar: 'إيه مركز الإجراءات؟', en: 'What is the action center?' },
+    reports: { ar: 'التقارير والتصدير إزاي؟', en: 'How do reports and export work?' },
+    hours: { ar: 'ساعات العمل والفتح والقفل؟', en: 'Working hours and open/close?' },
+    ratings: { ar: 'التقييمات والحملات؟', en: 'Ratings and campaigns?' },
+    security: { ar: 'بياناتي في أمان؟', en: 'Is my data secure?' },
+    requirements: { ar: 'محتاج إيه عشان أبدأ؟', en: 'What do I need to start?' },
+    trial: { ar: 'فيه تجربة؟', en: 'Is there a trial?' },
+    cancel: { ar: 'التجديد والإلغاء إزاي؟', en: 'Renewal and cancellation?' },
+    language: { ar: 'متاح عربي وإنجليزي؟', en: 'Arabic and English?' },
+    mobile: { ar: 'بيشتغل على الموبايل؟', en: 'Does it work on mobile?' },
     support: { ar: 'أتواصل مع الدعم إزاي؟', en: 'How do I contact support?' }
   };
 
@@ -154,10 +230,16 @@
       lastTopic = best.id;
       return { lang: lang, topic: best.id, follow: best.follow || [], text: best[lang] || best.ar };
     }
+    var related = /(تحكم|tahakkum|مطعم|تاجر|تطبيق|طلب|منيو|قائمه|عموله|ترخيص|كاشير|مخزون|عرض|علامه|فرع|restaurant|merchant|platform|order|menu)/.test(q);
+    if (related) {
+      var ov = KB.filter(function (i) { return i.id === 'overview'; })[0];
+      return { lang: lang, topic: 'overview', follow: ['onboarding','daily','support'],
+        text: (lang === 'ar' ? 'أقدر أساعدك في ده من خلال تحكّم. ' : 'I can help with that through Tahakkum. ') + (ov[lang] || ov.ar) };
+    }
     return { lang: lang, topic: 'fallback', follow: ['features','api','support'],
       text: lang === 'ar'
-        ? 'سؤال حلو! أنا متخصص في تحكّم بس، فجرّب تسألني عن المميزات، ربط التطبيقات، الترخيص، قائمة الطعام، المخزون، العمولات، أو كلمة المرور. ولو موضوعك محتاج تدخل بشري، إدارة تحكّم تقدر تساعدك مباشرة.'
-        : 'Good question! I specialize in Tahakkum, so try asking about features, platform integration, licensing, menu, inventory, commissions, or passwords. If your topic needs a human, the Tahakkum administration can help directly.' };
+        ? 'أنا روبوت تحكّم، وأقدر أشرحلك أي حاجة عن النظام: قولي «اشرحلي كل تفاصيل تحكم» أو اسألني عن البدء خطوة خطوة، الاستخدام اليومي، ربط التطبيقات، المنيو، المخزون، العمولات، الترخيص، أو كلمة المرور. ولو موضوعك محتاج تدخل بشري، إدارة تحكّم تقدر تساعدك مباشرة.'
+        : 'I am the Tahakkum robot and can explain anything about the system: ask me to explain Tahakkum in full details, or about getting started step by step, daily use, platform integration, menu, inventory, commissions, licensing, or passwords. If your topic needs a human, the Tahakkum administration can help directly.' };
   }
 
   var api = { KB: KB, QUICK: QUICK, FOLLOW_Q: FOLLOW_Q, answer: answer, normalize: normalize };

@@ -14,6 +14,18 @@ assert.ok(robot, 'robot api exposed');
 assert.ok(robot.KB.length >= 18, 'knowledge base covers Tahakkum topics');
 
 const cases = [
+  ['أبدأ إزاي خطوة خطوة كتاجر؟', 'onboarding', 'ar'],
+  ['استخدم تحكم كل يوم إزاي؟', 'daily', 'ar'],
+  ['تحكم ينفع لمين؟', 'whofor', 'ar'],
+  ['إيه فايدة تحكم ليا كتاجر؟', 'benefits', 'ar'],
+  ['منتج ما ظهرش في التطبيق، أعمل إيه؟', 'troubleshoot', 'ar'],
+  ['محتاج إيه عشان أربط مطعمي؟', 'requirements', 'ar'],
+  ['بياناتي ومفاتيحي في أمان؟', 'security', 'ar'],
+  ['How do I get started as a merchant?', 'onboarding', 'en'],
+  ['اشرحلي كل تفاصيل تحكم', 'overview', 'ar'],
+  ['اشرح لي كل تفاصيل تحكّم', 'overview', 'ar'],
+  ['عرفني بتحكم وكل حاجه عنه', 'overview', 'ar'],
+  ['Explain Tahakkum in full details', 'overview', 'en'],
   ['ما هو تحكّم؟', 'what', 'ar'],
   ['إيه المميزات؟', 'features', 'ar'],
   ['كام تطبيق بيرتبط؟', 'apps', 'ar'],
@@ -47,6 +59,10 @@ for (const [q, topic, lang] of cases) {
   assert.ok(Array.isArray(r.follow), `follow-ups for: ${q}`);
 }
 
+// Overview must be detailed, not fallback.
+const ov = robot.answer('اشرحلي كل تفاصيل تحكم');
+assert.equal(ov.topic, 'overview');
+assert.ok(ov.text.length > 800 && ov.text.includes('الطلبات') && ov.text.includes('الربط API') && ov.text.includes('السعر'), 'detailed overview');
 // Pricing must never invent a figure.
 assert.ok(robot.answer('بكام؟').text.includes('لسه ما اتعلنش'), 'pricing unknown in Arabic');
 assert.ok(robot.answer('how much?').text.includes('not been officially announced'), 'pricing unknown in English');
@@ -55,6 +71,8 @@ assert.ok(robot.answer('شروط الاستخدام').text.includes('ممنوع 
 // Natural conversation: greeting, thanks, fallback with suggestions.
 assert.equal(robot.answer('سلام').topic, 'greet');
 assert.equal(robot.answer('شكرا').topic, 'thanks');
+const rel = robot.answer('عندي مطعم وعاوز أفهم النظام');
+assert.equal(rel.topic, 'overview', 'related merchant question gets overview, not fallback');
 const fb = robot.answer('ما هي عاصمة فرنسا؟');
 assert.equal(fb.topic, 'fallback');
 assert.ok(fb.follow.length >= 3, 'fallback suggests follow-ups');
