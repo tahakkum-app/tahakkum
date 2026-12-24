@@ -67,7 +67,7 @@ for (const item of robot.KB) {
 // Widget wiring: cute floating robot, typing, chips, no external AI key.
 assert.ok(page.includes('<script src="/robot.js" defer></script>'), 'robot script included');
 assert.ok(server.includes("text/javascript; charset=utf-8"), 'robot.js served as JavaScript');
-assert.ok(robotSrc.includes('tkRobotBtn') && robotSrc.includes('<svg'), 'cute robot button');
+assert.ok(robotSrc.includes('tkRobotBtn') && robotSrc.includes('tkFace') && robotSrc.includes('data:image/jpeg;base64,'), 'cute robot button with owner photo avatar');
 assert.ok(robotSrc.includes('tkTyping'), 'typing indicator');
 assert.ok(robotSrc.includes('data-no-i18n'), 'robot excluded from page translator');
 assert.ok(!/api[_-]?key|openai|anthropic/i.test(robotSrc), 'no external AI key needed');
