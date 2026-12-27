@@ -94,6 +94,9 @@ assert.ok(page.includes('<script src="/robot.js" defer></script>'), 'robot scrip
 assert.ok(server.includes("text/javascript; charset=utf-8"), 'robot.js served as JavaScript');
 assert.ok(robotSrc.includes('tkRobotBtn') && robotSrc.includes('tkFace') && robotSrc.includes('data:image/jpeg;base64,'), 'cute robot button with owner photo avatar');
 assert.ok(robotSrc.includes('tkTyping'), 'typing indicator');
+// Close/send icons are inline SVG, not font glyphs (glyphs render as boxes in some browsers).
+assert.ok(!robotSrc.includes('✕') && !robotSrc.includes('➤'), 'no font-glyph icons in robot widget');
+assert.ok((robotSrc.match(/<svg /g) || []).length >= 2, 'inline SVG icons for close and send');
 assert.ok(robotSrc.includes('data-no-i18n'), 'robot excluded from page translator');
 assert.ok(!/api[_-]?key|openai|anthropic/i.test(robotSrc), 'no external AI key needed');
 

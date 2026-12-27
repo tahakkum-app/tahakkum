@@ -259,7 +259,7 @@
     + '#tkRobotHead svg{width:40px;height:40px;flex:0 0 auto}'
     + '#tkRobotHead b{font-size:16px;display:block;line-height:1.3}'
     + '#tkRobotHead span{font-size:12px;color:#b9f1e8}'
-    + '#tkRobotClose{margin-inline-start:auto;background:rgba(255,255,255,.16);color:#fff;border:0;width:34px;height:34px;border-radius:50%;font-size:17px;cursor:pointer;box-shadow:none}'
+    + '#tkRobotClose{display:grid;place-items:center;margin-inline-start:auto;background:rgba(255,255,255,.16);color:#fff;border:0;width:34px;height:34px;border-radius:50%;font-size:17px;cursor:pointer;box-shadow:none}'
     + '#tkRobotMsgs{flex:1;overflow-y:auto;padding:14px;background:linear-gradient(180deg,#f2fbf8,#fff8ea);display:flex;flex-direction:column;gap:9px}'
     + '.tkMsg{max-width:86%;padding:10px 13px;border-radius:17px;font-size:14px;line-height:1.75;white-space:pre-wrap;word-break:break-word}'
     + '.tkBot{background:#fff;color:#173b3a;border:1px solid #d9ece7;border-bottom-inline-start-radius:5px;align-self:flex-start;box-shadow:0 6px 16px -12px rgba(7,26,44,.4)}'
@@ -271,7 +271,7 @@
     + '.tkChip:hover{background:#e2f5ef}'
     + '#tkRobotForm{display:flex;gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:#fff}'
     + '#tkRobotInput{flex:1;border:1.5px solid #dbe6ee;border-radius:999px;padding:11px 15px;font-size:15px;font-family:inherit;background:#f8fbfd;min-height:0}'
-    + '#tkRobotSend{width:46px;height:46px;border-radius:50%;border:0;background:linear-gradient(135deg,#ffb020,#ff8a00);color:#fff;font-size:19px;cursor:pointer;flex:0 0 auto;box-shadow:0 10px 20px -10px rgba(255,138,0,.8)}'
+    + '#tkRobotSend{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;border:0;background:linear-gradient(135deg,#ffb020,#ff8a00);color:#fff;font-size:19px;cursor:pointer;flex:0 0 auto;box-shadow:0 10px 20px -10px rgba(255,138,0,.8)}'
     + '@media(max-width:520px){#tkRobotPanel{height:min(560px,calc(100dvh - 104px))}#tkRobotBtn{width:58px;height:58px}}'
     +' .tkFace{position:relative;display:inline-grid;place-items:center;width:46px;height:46px}'+'.tkFace img{width:42px;height:42px;border-radius:50%;object-fit:cover;border:3px solid #ffb020;box-shadow:0 4px 12px -4px rgba(0,0,0,.45)}'+'.tkFace::before{content:"";position:absolute;top:-7px;left:50%;width:3px;height:9px;background:#ffb020;border-radius:3px;transform:translateX(-50%)}'+'.tkFace::after{content:"";position:absolute;top:-13px;left:50%;width:9px;height:9px;border-radius:50%;background:#ffb020;transform:translateX(-50%);box-shadow:0 0 0 2px #fff}'+'#tkRobotHead .tkFace{width:44px;height:44px}'
     + '@media(prefers-reduced-motion:reduce){#tkRobotBtn{animation:none}}';
@@ -291,9 +291,9 @@
     var root = document.createElement('div'); root.id = 'tkRobot'; root.setAttribute('data-no-i18n', '');
     root.innerHTML = '<div id="tkRobotPanel" role="dialog" aria-modal="false">'
       + '<div id="tkRobotHead">' + ROBOT_SVG + '<div><b id="tkRobotTitle"></b><span id="tkRobotSub"></span></div>'
-      + '<button id="tkRobotClose" type="button">✕</button></div>'
+      + '<button id="tkRobotClose" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
       + '<div id="tkRobotMsgs"></div><div id="tkRobotChips"></div>'
-      + '<form id="tkRobotForm"><input id="tkRobotInput" autocomplete="off"><button id="tkRobotSend" type="submit" aria-label="Send">➤</button></form></div>'
+      + '<form id="tkRobotForm"><input id="tkRobotInput" autocomplete="off"><button id="tkRobotSend" type="submit" aria-label="Send"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M3 11.5 21 3l-6.5 18-2.7-7.3L3 11.5z"/></svg></button></form></div>'
       + '<button id="tkRobotBtn" type="button">' + ROBOT_SVG + '<span id="tkRobotDot"></span></button>';
     document.body.appendChild(root);
     var msgs = root.querySelector('#tkRobotMsgs'), chips = root.querySelector('#tkRobotChips');
